@@ -1,0 +1,3 @@
+DEFC q_init                          = $062C
+DEFC q_pop                           = $06A1
+DEFC q_push                          = $0650

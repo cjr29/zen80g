@@ -1,5 +1,13 @@
 package main
 
+/*
+		main.go is the main entry point for the zen80 Z80 emulator. 
+		It sets up the Z80 CPU, memory, and I/O, and creates a terminal-based user 
+		interface using the tview library. The user can load a Z80 binary program, 
+		view and modify memory and registers, step through instructions, 
+		run the program, pause execution, reset the CPU, and exit the emulator.
+*/
+
 import (
 	"flag"
 	"fmt"

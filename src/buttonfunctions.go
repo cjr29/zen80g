@@ -1,5 +1,12 @@
 package main
 
+/*
+		buttonfunctions.go contains the functions that are called when the user presses 
+		the buttons in the terminal-based user interface.
+		These functions handle stepping through instructions, running the CPU, resetting 
+		the CPU, and updating the display of memory, stack, and registers.
+*/
+
 import (
 	"fmt"
 	"os"

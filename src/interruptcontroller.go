@@ -1,5 +1,11 @@
 package main
 
+/*
+		interruptcontroller.go implements a Z80 interrupt controller that handles terminal input and output.
+		It provides methods to set the interrupt vector, mode 0 instruction, and terminal output handler.
+		It also queues terminal input lines and returns the next queued character when the terminal input port is read.
+*/
+
 import (
 	"fmt"
 	"sync"

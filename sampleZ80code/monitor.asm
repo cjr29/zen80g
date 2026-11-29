@@ -1,6 +1,11 @@
-; test1
+; Z80 System Monitor
 ; 
+; build: z88dk-z80asm -l -b -m -g -o=monitor.o monitor.asm fifoqueue.asm
 ;
+
+org     0x0000
+SECTION         CODE
+
 ; Constants
 IHDLR_UNKNOWN:                  EQU 0x00
 IHDLR_TERMINAL_VECTOR:          EQU 0x00

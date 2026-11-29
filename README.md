@@ -1,6 +1,11 @@
 # zen80g
 zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator.
-## Credits
+
+# Release Notes
+The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
+
+This is, after all, a hobby project!
+# Credits
 **zen80 emulator by [ha1tch](https://github.com/ha1tch/zen80)
 
 **Terminal UI [tview](github.com/rivo/tview) open source code
@@ -19,7 +24,7 @@ You may notice I'm using **Simulator** instead of **Emulator**. I'm old-school, 
 I'm doing this for fun and to contribute to the retro computing community. Feel free to borrow and change as you wish. Comments and suggestions are always welcome. Submit an Issue in GitHub. I'm always open to collaboration with others who enjoy retro microprocessors.
 
 # Design
-Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address and updates the stack pointer. The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Be sure to provide the full path, not a relative path.
+Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address (i.e., bottom of stack) and updates the stack pointer (top of stack). The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Be sure to provide the full path, not a relative path.
 
 ### Terminal Pane and Z80 Programs
 
@@ -43,10 +48,98 @@ Z80 assembly code is cross-compiled using the open source tool [z88dk](https://g
 
 <img src="images/screen2.png" alt="zen80g Terminal Screen" width="700">
 
+<img src="images/screen3.png" alt="zen80g Terminal Screen" width="700">
+
 # Assembling sample programs
-`z88dk-z80asm -l -b -o=test1.o test1.asm`
+I'm still learning the capabilities of z88dk. The following command tries out a bunch of the output features. Since this simulator is not based on any real model, I use the `-b` option to declare a raw binary with no special header on the file.
+`z88dk-z80asm -l -b -m -g -o=monitor.o monitor.asm fifoqueue.asm`
 
 The -b option tells the assembler to generate plain binary output without any system headers used by specific simulators.
+## Assembler command line options
+```
+% z88dk-z80asm -h
 
+Z80 Macro Assembler 26608-d64554bf75-20261025
+(c) InterLogic 1993-2009, Paulo Custodio 2011-2026
+
+Usage:
+  z80asm [options] { @<modulefile> | <filename> }
+
+  [] = optional, {} = may be repeated, | = OR clause.
+
+  To assemble 'fred.asm' use 'fred' or 'fred.asm'
+
+  <modulefile> contains list of file names of all modules to be linked,
+  one module per line.
+
+  File types recognized or created by z80asm:
+    .asm   = source file
+    .o     = object file
+    .lis   = list file
+    .bin   = Z80 binary file
+    .sym   = symbols file
+    .map   = map file
+    .reloc = reloc file
+    .def   = global address definition file
+
+Help Options:
+  -h                    Show help options
+  -v                    Be verbose
+
+Preprocessor Options:
+  -IXIY                 Swap IX and IY registers
+  -I[=]DIR              Add directory to include search path
+  -D[=]SYMBOL[=VALUE]   Define a static symbol in decimal or hex
+  -ucase                Convert identifiers to upper case
+  -raw-strings          Double-quoted strings may include any character
+                        except double quotes
+  -m4[=]OPTIONS         Pass options to the m4 subprocess
+
+Code Generation Options:
+  -m[=]CPU              Assemble for the specified CPU, default z80, one of:
+                        *, 8080, 8080_strict, 8085, 8085_strict, 
+                        ez80, ez80_strict, ez80_z80, ez80_z80_strict, 
+                        gbz80, gbz80_strict, 
+                        kc160, kc160_strict, kc160_z80, kc160_z80_strict, 
+                        r2ka, r2ka_strict, r3k, r3k_strict, r4k, r4k_strict, 
+                        r5k, r5k_strict, r6k, r6k_strict, 
+                        r800, r800_strict, 
+                        vm1, vm1_strict, 
+                        z180, z180_strict, z80, z80_strict, z80n, z80n_strict
+  -no-synth             Do not assemble synthetic opcodes
+  -float[=]FORMAT       Set default float format, one of:
+                        genmath, math48, ieee16, ieee32, ieee64,
+                        z80, zx81, zx, z88, mbfs, mbf40, mbf64, am9511
+  -opt-speed            Optimize for speed
+  -debug                Add debug info to map file
+
+Libraries:
+  -L[=]DIR              Add directory to library search path
+  -x[=]FILE[.lib]       Create a library file.lib
+  -l[=]FILE[.lib]       Use library file.lib
+
+Binary Output:
+  -O[=]DIR              Output directory
+  -o[=]FILE             Output binary file
+  -b                    Assemble and link/relocate to file.bin
+  -split-bin            Create one binary file per section
+  -d                    Assemble only updated files
+  -R                    Create relocatable code
+  -reloc-info           Generate binary file relocation information
+  -r[=]ADDR             Relocate binary file to given address in decimal or hex
+  -f[=]BYTE             Default value to fill in DEFS in decimal or hex
+
+Output File Options:
+  -s                    Create symbol table file.sym
+  -l                    Create listing file.lis
+  -m                    Create address map file.map
+  -g                    Create global definition file.def
+
+Appmake Options:
+  +zx81                 Generate ZX81 .P file, origin at 16514
+  +zx                   Generate ZX Spectrum .tap file, origin defaults to
+                        23760 (in a REM), but can be set with -rORG >= 24000
+                        for above RAMTOP
+```
 # Running sample programs
-`zen80g -program test1.o`
+`zen80g -program monitor.o`

@@ -2,7 +2,38 @@
 ; Compiles "Barely C" source to Z80 machine code
 ; Target: retro-z80-emulator (MC6850 ACIA on ports $80/$81)
 ;
-; Assemble with: z80asm -o sectorz.bin sectorz.asm
+; Assemble with: z88dk-z80asm -l -b -m -g -o=sectorz.o sectorz.asm
+
+; : https://github.com/ajokela/sectorz, Alex Jokela
+
+; BSD 3-Clause License
+
+; Copyright (c) 2026, A.C. Jokela
+
+;Redistribution and use in source and binary forms, with or without
+;modification, are permitted provided that the following conditions are met:
+
+;1. Redistributions of source code must retain the above copyright notice, this
+;   list of conditions and the following disclaimer.
+
+;2. Redistributions in binary form must reproduce the above copyright notice,
+;   this list of conditions and the following disclaimer in the documentation
+;   and/or other materials provided with the distribution.
+
+;3. Neither the name of the copyright holder nor the names of its
+;   contributors may be used to endorse or promote products derived from
+;   this software without specific prior written permission.
+
+;THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+;AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+;IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+;DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+;FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+;DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+;SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+;CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+;OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+;OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; ============================================================
 ; Constants
@@ -12,7 +43,7 @@ tramp_base:	equ	$D000	; Function trampoline table (64 entries x 4)
 var_base_hi:	equ	$D1	; High byte of variable storage base
 semi_buf:	equ	$D200	; Semicolon pushback flag (1 byte)
 num_flag:	equ	$D201	; Nonzero if current token is a number
-eof_flag:	equ	$D202	; Nonzero if EOF detected
+eof_flag:	equ	$D202	; Nonzero if EOF detected	
 code_start:	equ	$D300	; Generated code output area
 stack_top:	equ	$D000	; Stack pointer initial value
 

@@ -1,5 +1,9 @@
 package main
 
+/*		registerdump.go provides a function to dump the contents of the Z80 CPU registers in a human-readable format.
+		The registerdump function takes an io.Writer and a z80.Z80 instance, and writes the register values to the provided writer.
+*/
+
 import (
 	"fmt"
 	"io"

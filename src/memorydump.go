@@ -1,5 +1,10 @@
 package main
 
+/*		memorydump.go provides a function to dump the contents of memory in a human-readable format.
+		The memorydump function takes an io.Writer, a memory.RAM instance, a starting address, and a length,
+		and writes the memory contents in hexadecimal and ASCII representation to the provided writer.
+*/
+
 import (
 	"fmt"
 	"io"
