@@ -1,4 +1,4 @@
-package main
+package uifunctions
 
 import (
 	"testing"
@@ -15,7 +15,7 @@ func TestSetRunControlsEnabledLeavesPauseAndExitAvailableWhileRunning(t *testing
 		AddButton("Exit", nil).
 		AddButton("Load", nil)
 
-	setRunControlsEnabled(buttons, false)
+	SetRunControlsEnabled(buttons, false)
 
 	if !buttons.GetButton(1).IsDisabled() {
 		t.Error("Run button should be disabled while running")
@@ -27,7 +27,7 @@ func TestSetRunControlsEnabledLeavesPauseAndExitAvailableWhileRunning(t *testing
 		t.Error("Exit button should remain enabled while running")
 	}
 
-	setRunControlsEnabled(buttons, true)
+	SetRunControlsEnabled(buttons, true)
 	if !buttons.GetButton(pauseButtonIndex).IsDisabled() {
 		t.Error("Pause button should be disabled after execution stops")
 	}

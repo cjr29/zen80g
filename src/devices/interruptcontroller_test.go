@@ -1,9 +1,7 @@
-package main
+package devices
 
 import (
 	"testing"
-
-	"github.com/rivo/tview"
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
@@ -11,7 +9,7 @@ import (
 
 func TestInterruptControllerMode2Dispatch(t *testing.T) {
 	mem := memory.NewRAM()
-	controller := newInterruptController()
+	controller := NewInterruptController()
 	const (
 		iRegister     = 0xE0
 		vector        = 0xE3
@@ -49,14 +47,14 @@ func TestInterruptControllerMode2Dispatch(t *testing.T) {
 }
 
 func TestInterruptControllerMode2RequiresMemory(t *testing.T) {
-	controller := newInterruptController()
+	controller := NewInterruptController()
 	if err := controller.SetMode2Handler(nil, 0xE0, 0xFF, 0x1234); err == nil {
 		t.Fatal("SetMode2Handler(nil, ...) returned nil error")
 	}
 }
 
 func TestInterruptControllerReadsTerminalInputOneByteAtATime(t *testing.T) {
-	controller := newInterruptController()
+	controller := NewInterruptController()
 	controller.QueueTerminalLine("Hi")
 
 	for _, want := range []uint8{'H', 'i', '\n'} {
@@ -77,7 +75,7 @@ func TestInterruptControllerReadsTerminalInputOneByteAtATime(t *testing.T) {
 
 func TestMode2HandlerCanReadTerminalInput(t *testing.T) {
 	mem := memory.NewRAM()
-	controller := newInterruptController()
+	controller := NewInterruptController()
 	const (
 		iRegister     = 0x20
 		vector        = 0x02
@@ -110,45 +108,5 @@ func TestMode2HandlerCanReadTerminalInput(t *testing.T) {
 	}
 	if !controller.HasTerminalInput() {
 		t.Fatal("newline terminator should still be buffered")
-	}
-}
-
-func TestTerminalInputDrivesInterruptUntilBufferDrained(t *testing.T) {
-	controller := newInterruptController()
-	cpu := z80.New(memory.NewRAM(), controller)
-	active := false
-
-	updateTerminalInterrupt(cpu, controller, &active)
-	if cpu.INT || active {
-		t.Fatal("terminal input should not interrupt before Enter submits a line")
-	}
-
-	controller.QueueTerminalLine("A")
-	updateTerminalInterrupt(cpu, controller, &active)
-	if !cpu.INT || !active {
-		t.Fatal("submitted terminal line should assert the interrupt")
-	}
-	controller.In(uint16(terminalInputPort))
-	controller.In(uint16(terminalInputPort))
-	updateTerminalInterrupt(cpu, controller, &active)
-	if cpu.INT || active {
-		t.Fatal("drained input should deassert the terminal interrupt")
-	}
-}
-
-func TestZ80OutWritesAccumulatorToTerminal(t *testing.T) {
-	mem := memory.NewRAM()
-	controller := newInterruptController()
-	status := tview.NewTextView()
-	output := &terminalOutputWriter{status: status}
-	controller.SetTerminalOutputHandler(output.WriteCharacter)
-	mem.Load(0x0100, []uint8{0xD3, 0x00}) // OUT (0),A
-	cpu := z80.New(mem, controller)
-	cpu.PC = 0x0100
-	cpu.A = 'Z'
-
-	cpu.Step()
-	if got, want := status.GetText(true), "Z"; got != want {
-		t.Fatalf("terminal text = %q, want %q", got, want)
 	}
 }

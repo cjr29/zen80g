@@ -1,9 +1,9 @@
-package main
+package devices
 
 /*
-		interruptcontroller.go implements a Z80 interrupt controller that handles terminal input and output.
-		It provides methods to set the interrupt vector, mode 0 instruction, and terminal output handler.
-		It also queues terminal input lines and returns the next queued character when the terminal input port is read.
+	interruptcontroller.go implements a Z80 interrupt controller that handles terminal input and output.
+	It provides methods to set the interrupt vector, mode 0 instruction, and terminal output handler.
+	It also queues terminal input lines and returns the next queued character when the terminal input port is read.
 */
 
 import (
@@ -17,9 +17,9 @@ import (
 const terminalInputPort uint8 = 0x00
 const terminalOutputPort uint8 = 0x00
 
-var _ z80.InterruptController = (*interruptController)(nil)
+var _ z80.InterruptController = (*InterruptController)(nil)
 
-type interruptController struct {
+type InterruptController struct {
 	*zenio.MappedIO
 
 	mu                    sync.RWMutex
@@ -29,29 +29,29 @@ type interruptController struct {
 	terminalOutputHandler func(uint8)
 }
 
-func newInterruptController() *interruptController {
-	return &interruptController{
+func NewInterruptController() *InterruptController {
+	return &InterruptController{
 		MappedIO:         zenio.NewMappedIO(),
 		interruptVector:  0x00,
 		mode0Instruction: []uint8{0xFF},
 	}
 }
 
-func (c *interruptController) GetInterruptVector() uint8 {
+func (c *InterruptController) GetInterruptVector() uint8 {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.interruptVector
 }
 
-func (c *interruptController) SetInterruptVector(vector uint8) {
+func (c *InterruptController) SetInterruptVector(vector uint8) {
 	c.mu.Lock()
-	c.interruptVector = vector
-	c.mu.Unlock()
+		c.interruptVector = vector
+		c.mu.Unlock()
 }
 
 // SetMode2Handler sets the interrupting device's vector and installs its
 // handler address in the Z80's Mode 2 vector table.
-func (c *interruptController) SetMode2Handler(mem z80.MemoryInterface, iRegister, vector uint8, handlerAddress uint16) error {
+func (c *InterruptController) SetMode2Handler(mem z80.MemoryInterface, iRegister, vector uint8, handlerAddress uint16) error {
 	if mem == nil {
 		return fmt.Errorf("Mode 2 interrupt memory is nil")
 	}
@@ -63,13 +63,13 @@ func (c *interruptController) SetMode2Handler(mem z80.MemoryInterface, iRegister
 	return nil
 }
 
-func (c *interruptController) GetMode0Instruction() []uint8 {
+func (c *InterruptController) GetMode0Instruction() []uint8 {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return append([]uint8(nil), c.mode0Instruction...)
 }
 
-func (c *interruptController) SetMode0Instruction(instruction []uint8) error {
+func (c *InterruptController) SetMode0Instruction(instruction []uint8) error {
 	if len(instruction) < 1 || len(instruction) > 4 {
 		return fmt.Errorf("mode 0 interrupt instruction must contain 1 to 4 bytes, got %d", len(instruction))
 	}
@@ -81,7 +81,7 @@ func (c *interruptController) SetMode0Instruction(instruction []uint8) error {
 }
 
 // QueueTerminalLine queues a complete terminal line, including its line feed.
-func (c *interruptController) QueueTerminalLine(line string) {
+func (c *InterruptController) QueueTerminalLine(line string) {
 	input := append([]byte(line), '\n')
 	c.mu.Lock()
 	c.terminalInput = append(c.terminalInput, input...)
@@ -89,14 +89,14 @@ func (c *interruptController) QueueTerminalLine(line string) {
 }
 
 // HasTerminalInput reports whether unread terminal characters remain.
-func (c *interruptController) HasTerminalInput() bool {
+func (c *InterruptController) HasTerminalInput() bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return len(c.terminalInput) > 0
 }
 
 // In returns the next queued character when the terminal input port is read.
-func (c *interruptController) In(port uint16) uint8 {
+func (c *InterruptController) In(port uint16) uint8 {
 	if uint8(port) != terminalInputPort {
 		return c.MappedIO.In(port)
 	}
@@ -113,14 +113,14 @@ func (c *interruptController) In(port uint16) uint8 {
 
 // SetTerminalOutputHandler sets the function called for each byte written to
 // the terminal output port.
-func (c *interruptController) SetTerminalOutputHandler(handler func(uint8)) {
+func (c *InterruptController) SetTerminalOutputHandler(handler func(uint8)) {
 	c.mu.Lock()
 	c.terminalOutputHandler = handler
 	c.mu.Unlock()
 }
 
 // Out sends one byte written to the terminal output port to its handler.
-func (c *interruptController) Out(port uint16, value uint8) {
+func (c *InterruptController) Out(port uint16, value uint8) {
 	if uint8(port) != terminalOutputPort {
 		c.MappedIO.Out(port, value)
 		return

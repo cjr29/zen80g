@@ -2,7 +2,9 @@
 zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator.
 
 # Release Notes
-The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
+v2.0.0 - New feature. Simulate I/O devices. Port(1)- 8 LED controller. Port(2) - 8 SPST input. No interrupts. Support setting the LEDs ON/OFF and reading state of SPST switches.
+
+v1.0.0 - The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
 
 This is, after all, a hobby project!
 # Credits

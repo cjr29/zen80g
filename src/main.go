@@ -1,11 +1,11 @@
 package main
 
 /*
-		main.go is the main entry point for the zen80 Z80 emulator. 
-		It sets up the Z80 CPU, memory, and I/O, and creates a terminal-based user 
-		interface using the tview library. The user can load a Z80 binary program, 
-		view and modify memory and registers, step through instructions, 
-		run the program, pause execution, reset the CPU, and exit the emulator.
+	main.go is the main entry point for the zen80 Z80 emulator.
+	It sets up the Z80 CPU, memory, and I/O, and creates a terminal-based user
+	interface using the tview library. The user can load a Z80 binary program,
+	view and modify memory and registers, step through instructions,
+	run the program, pause execution, reset the CPU, and exit the emulator.
 */
 
 import (
@@ -21,6 +21,9 @@ import (
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
+
+	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/zen80g/src/uifunctions"
 )
 
 const (
@@ -30,9 +33,7 @@ const (
 	vector = 0x00
 	gray   = tcell.ColorGray
 
-	stepButtonIndex  = 0
 	pauseButtonIndex = 2
-	exitButtonIndex  = 4
 )
 
 var buttons *tview.Form
@@ -48,7 +49,7 @@ func main() {
 
 	// Create memory and I/O
 	mem := memory.NewRAM()
-	terminalController := newInterruptController()
+	terminalController := devices.NewInterruptController()
 	cpu := z80.New(mem, terminalController)
 	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0xE0 (default)
 	cpu.IM = 2
@@ -67,7 +68,7 @@ func main() {
 	startupStatus := ""
 	if *programPath != "" {
 		var err error
-		program, err = loadProgramFromFile(*programPath)
+		program, err = uifunctions.LoadProgramFromFile(*programPath)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -112,10 +113,10 @@ func main() {
 		SetTextAlign(tview.AlignLeft).
 		SetScrollable(true)
 	status.SetBackgroundColor(gray)
-	terminalOutput := &terminalOutputWriter{status: status}
+	terminalOutput := uifunctions.NewTerminalOutputWriter(status)
 	terminalController.SetTerminalOutputHandler(terminalOutput.WriteCharacter)
 	if startupStatus != "" {
-		appendStatus(status, startupStatus)
+		uifunctions.AppendStatus(status, startupStatus)
 	}
 
 	terminalInput := tview.NewInputField().
@@ -144,21 +145,21 @@ func main() {
 		command := strings.TrimSpace(inputLine)
 		switch command {
 		case "!!reset":
-			resetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		case "!!step":
-			stepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.StepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		case "!!run":
 			if !running.CompareAndSwap(false, true) {
-				appendStatus(status, "CPU is already running.")
+				uifunctions.AppendStatus(status, "CPU is already running.")
 				return
 			}
-			appendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
-			setRunControlsEnabled(buttons, false)
+			uifunctions.AppendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
+			uifunctions.SetRunControlsEnabled(buttons, false)
 			app.SetFocus(buttons.GetButton(pauseButtonIndex))
-			go runCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
+			go uifunctions.RunCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
 		case "!!pause":
 			if !running.CompareAndSwap(true, false) {
-				appendStatus(status, "CPU is not running.")
+				uifunctions.AppendStatus(status, "CPU is not running.")
 				return
 			}
 		case "!!exit":
@@ -167,10 +168,10 @@ func main() {
 		case "!!int":
 			// Trigger the terminal's interrupt handler
 			//cpu.INT = true
-			appendStatus(status, fmt.Sprintf("Triggering interrupt at vector %02X.", vector))
+			uifunctions.AppendStatus(status, fmt.Sprintf("Triggering interrupt at vector %02X.", vector))
 		// case "#":
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
-		// 	appendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))
+		// 	uifunctions.AppendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))
 		default:
 			terminalController.QueueTerminalLine(inputLine)
 		}
@@ -184,7 +185,7 @@ func main() {
 		SetPlaceholderTextColor(tcell.ColorWhite).
 		SetFieldWidth(4).
 		SetAcceptanceFunc(func(textToCheck string, _ rune) bool {
-			return isHexAddressInput(textToCheck)
+			return uifunctions.IsHexAddressInput(textToCheck)
 		})
 	addressInput.SetBackgroundColor(gray)
 	addressInput.SetChangedFunc(func(text string) {
@@ -208,7 +209,7 @@ func main() {
 		addressInput.SetLabel(fmt.Sprintf("Load at %04X: ", startAddress))
 		addressInput.SetPlaceholder(fmt.Sprintf("%04X", startAddress))
 		addressInput.SetText("")
-		appendStatus(status, fmt.Sprintf("Program load address set to %04X. Current program is unchanged.", startAddress))
+		uifunctions.AppendStatus(status, fmt.Sprintf("Program load address set to %04X. Current program is unchanged.", startAddress))
 	})
 
 	// Create a form for loading a Z80 binary program from a file.
@@ -221,21 +222,21 @@ func main() {
 		AddButton("Load", func() {
 			path := strings.TrimSpace(programPathInput.GetText())
 			if path == "" {
-				appendStatus(status, "Enter the path to a Z80 binary file.")
+				uifunctions.AppendStatus(status, "Enter the path to a Z80 binary file.")
 				pages.SwitchToPage("main")
 				app.SetFocus(buttons)
 				return
 			}
 
-			loadedProgram, err := loadProgramFromFile(path)
+			loadedProgram, err := uifunctions.LoadProgramFromFile(path)
 			if err != nil {
-				appendStatus(status, err.Error())
+				uifunctions.AppendStatus(status, err.Error())
 				pages.SwitchToPage("main")
 				app.SetFocus(buttons)
 				return
 			}
 			if len(loadedProgram) > (1<<16)-int(startAddress) {
-				appendStatus(status, fmt.Sprintf("Program does not fit in memory at address %04X.", startAddress))
+				uifunctions.AppendStatus(status, fmt.Sprintf("Program does not fit in memory at address %04X.", startAddress))
 				pages.SwitchToPage("main")
 				app.SetFocus(buttons)
 				return
@@ -248,10 +249,10 @@ func main() {
 			mem.Clear()
 			mem.Load(startAddress, program)
 			cpu.PC = startAddress
-			refreshMemoryDump(processorMemory, mem)
-			updatePCAddressInput(pcAddressInput, cpu.PC)
-			registerdump(registers, cpu)
-			appendStatus(status, fmt.Sprintf("Loaded %q at address %04X (%d bytes).", path, startAddress, len(program)))
+			uifunctions.RefreshMemoryDump(processorMemory, mem)
+			uifunctions.UpdatePCAddressInput(pcAddressInput, cpu.PC)
+			uifunctions.RegisterDump(registers, cpu)
+			uifunctions.AppendStatus(status, fmt.Sprintf("Loaded %q at address %04X (%d bytes).", path, startAddress, len(program)))
 			pages.SwitchToPage("main")
 			app.SetFocus(buttons)
 		}).
@@ -272,7 +273,7 @@ func main() {
 		SetPlaceholderTextColor(tcell.ColorWhite).
 		SetFieldWidth(4).
 		SetAcceptanceFunc(func(textToCheck string, _ rune) bool {
-			return isHexAddressInput(textToCheck)
+			return uifunctions.IsHexAddressInput(textToCheck)
 		})
 	displayAddressInput.SetBackgroundColor(gray)
 	var scrollMemoryToRow func(row int)
@@ -294,9 +295,9 @@ func main() {
 		displayAddressInput.SetLabel(fmt.Sprintf("Display at %04X: ", displayAddress))
 		displayAddressInput.SetPlaceholder(fmt.Sprintf("%04X", displayAddress))
 		displayAddressInput.SetText("")
-		refreshMemoryDump(processorMemory, mem)
+		uifunctions.RefreshMemoryDump(processorMemory, mem)
 		scrollMemoryToRow(int(displayAddress) / 16)
-		appendStatus(status, fmt.Sprintf("Displaying memory from address %04X.", displayAddress))
+		uifunctions.AppendStatus(status, fmt.Sprintf("Displaying memory from address %04X.", displayAddress))
 	})
 
 	scrollMemoryToRow = func(row int) {
@@ -386,7 +387,7 @@ func main() {
 		SetPlaceholderTextColor(tcell.ColorWhite).
 		SetFieldWidth(4).
 		SetAcceptanceFunc(func(textToCheck string, _ rune) bool {
-			return isHexAddressInput(textToCheck)
+			return uifunctions.IsHexAddressInput(textToCheck)
 		})
 	stackAddressInput.SetChangedFunc(func(text string) {
 		if len(text) != 4 {
@@ -410,10 +411,10 @@ func main() {
 		stackAddressInput.SetLabel(fmt.Sprintf("Stack at %04X: ", stackStartAddress))
 		stackAddressInput.SetPlaceholder(fmt.Sprintf("%04X", stackStartAddress))
 		stackAddressInput.SetText("")
-		refreshStackDump(stack, mem, cpu, stackStartAddress)
+		uifunctions.RefreshStackDump(stack, mem, cpu, stackStartAddress)
 		registers.Clear()
-		registerdump(registers, cpu)
-		appendStatus(status, fmt.Sprintf("Stack start address set to %04X.", stackStartAddress))
+		uifunctions.RegisterDump(registers, cpu)
+		uifunctions.AppendStatus(status, fmt.Sprintf("Stack start address set to %04X.", stackStartAddress))
 	})
 
 	pcAddressInput = tview.NewInputField().
@@ -422,7 +423,7 @@ func main() {
 		SetPlaceholderTextColor(tcell.ColorWhite).
 		SetFieldWidth(4).
 		SetAcceptanceFunc(func(textToCheck string, _ rune) bool {
-			return isHexAddressInput(textToCheck)
+			return uifunctions.IsHexAddressInput(textToCheck)
 		})
 	pcAddressInput.SetChangedFunc(func(text string) {
 		if len(text) != 4 {
@@ -443,11 +444,11 @@ func main() {
 		}
 
 		cpu.PC = newPC
-		updatePCAddressInput(pcAddressInput, cpu.PC)
+		uifunctions.UpdatePCAddressInput(pcAddressInput, cpu.PC)
 		pcAddressInput.SetText("")
 		registers.Clear()
-		registerdump(registers, cpu)
-		appendStatus(status, fmt.Sprintf("Program counter set to %04X.", cpu.PC))
+		uifunctions.RegisterDump(registers, cpu)
+		uifunctions.AppendStatus(status, fmt.Sprintf("Program counter set to %04X.", cpu.PC))
 	})
 
 	// Generate Buttons form with Step, Run, Reset, Exit, and Load Program buttons.
@@ -465,16 +466,16 @@ func main() {
 			if running.Load() {
 				return
 			}
-			stepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.StepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
 		AddButton("[green]Run", func() {
 			if !running.CompareAndSwap(false, true) {
 				return
 			}
-			appendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
-			setRunControlsEnabled(buttons, false)
+			uifunctions.AppendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
+			uifunctions.SetRunControlsEnabled(buttons, false)
 			app.SetFocus(buttons.GetButton(pauseButtonIndex))
-			go runCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
+			go uifunctions.RunCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
 		}).
 		AddButton("[yellow]Pause", func() {
 			if !running.CompareAndSwap(true, false) {
@@ -485,7 +486,7 @@ func main() {
 			if running.Load() {
 				return
 			}
-			resetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
 		AddButton("[red]Exit", func() {
 			running.Store(false)
@@ -505,12 +506,13 @@ func main() {
 	buttons.SetFocus(0)
 	buttons.SetBackgroundColor(gray)
 	buttons.SetBorder(true).SetTitle("Commands")
+	ledLights := uifunctions.NewLEDStatusLights()
+	ledLights.SetBackgroundColor(gray)
 
-	// Create tview grid layout for the main page. The grid has 3 rows and 3 columns.
-	// The first row is for the buttons form, the second row is for the processor views,
-	// and the third row is for the terminal pane. The first column is for the processor
-	// memory text view, the second column is for the registers text view, and the third column
-	// is for the stack text view.
+	// Create tview grid layout for the main page. The grid has 4 rows and 3 columns.
+	// The first row is for the buttons form, the second row is for the LED status lights,
+	// the third row is for the processor views, and the fourth row is for the terminal pane.
+	// The first column holds memory, the second registers, and the third the stack.
 	contentGrid := tview.NewGrid().
 		SetRows(0).
 		SetColumns(75, 32, -4).
@@ -528,12 +530,13 @@ func main() {
 		AddItem(stack, 0, 2, 1, 1, 0, 100, true)
 
 	grid := tview.NewGrid().
-		SetRows(7, 0, 15).
+		SetRows(7, 1, 0, 15).
 		SetColumns(75, 32, -4).
 		SetBorders(true).
 		AddItem(buttons, 0, 0, 1, 3, 0, 0, true).
-		AddItem(contentGrid, 1, 0, 1, 3, 0, 0, false).
-		AddItem(terminalPane, 2, 0, 1, 3, 0, 0, true)
+		AddItem(ledLights, 1, 0, 1, 3, 0, 0, false).
+		AddItem(contentGrid, 2, 0, 1, 3, 0, 0, false).
+		AddItem(terminalPane, 3, 0, 1, 3, 0, 0, true)
 
 	grid.SetBackgroundColor(gray)
 	contentGrid.SetBackgroundColor(gray)
@@ -541,9 +544,9 @@ func main() {
 	pages.AddPage("main", grid, true, true).
 		AddPage("loadProgram", loadProgramForm, true, false)
 
-	refreshMemoryDump(processorMemory, mem)
-	refreshStackDump(stack, mem, cpu, stackStartAddress)
-	registerdump(registers, cpu)
+	uifunctions.RefreshMemoryDump(processorMemory, mem)
+	uifunctions.RefreshStackDump(stack, mem, cpu, stackStartAddress)
+	uifunctions.RegisterDump(registers, cpu)
 
 	if err := app.SetRoot(pages, true).
 		SetFocus(terminalInput).

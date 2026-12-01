@@ -1,0 +1,87 @@
+package uifunctions
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/rivo/tview"
+)
+
+// LEDCount is the number of indicators rendered by LEDStatusLights.
+const LEDCount = 8
+
+// LEDStatusLights renders eight independently controllable red indicators.
+type LEDStatusLights struct {
+	*tview.TextView
+	mu    sync.RWMutex
+	state uint8
+}
+
+// NewLEDStatusLights creates a row of eight unlit red indicators.
+func NewLEDStatusLights() *LEDStatusLights {
+	lights := &LEDStatusLights{
+		TextView: tview.NewTextView().
+			SetDynamicColors(true).
+			SetTextAlign(tview.AlignLeft),
+	}
+	lights.SetLabel("CPU Status LEDs ")
+	lights.renderLocked()
+	return lights
+}
+
+// SetLED sets one light by index, from left to right.
+func (l *LEDStatusLights) SetLED(index int, on bool) error {
+	if index < 0 || index >= LEDCount {
+		return fmt.Errorf("LED index %d is out of range; expected 0 to %d", index, LEDCount-1)
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	mask := uint8(1 << index)
+	if on {
+		l.state |= mask
+	} else {
+		l.state &^= mask
+	}
+	l.renderLocked()
+	return nil
+}
+
+// SetState sets all lights from a bitmask, with bit 0 mapped to the leftmost light.
+func (l *LEDStatusLights) SetState(state uint8) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.state = state
+	l.renderLocked()
+}
+
+// Clear turns off all eight indicators.
+func (l *LEDStatusLights) Clear() {
+	l.SetState(0)
+}
+
+// State returns the current indicator bitmask.
+func (l *LEDStatusLights) State() uint8 {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.state
+}
+
+func (l *LEDStatusLights) renderLocked() {
+	var text strings.Builder
+	for index := 0; index < LEDCount; index++ {
+		if index > 0 {
+			text.WriteByte(' ')
+		}
+		if l.state&(1<<index) != 0 {
+			text.WriteString(strconv.Itoa(index)+":[red]●[-]")
+		} else {
+			text.WriteString(strconv.Itoa(index)+":[#500000]●[-]")
+		}
+	}
+	l.TextView.SetText(text.String())
+}
