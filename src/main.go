@@ -18,6 +18,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
+	"periph.io/x/host/v3"
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
@@ -36,11 +37,25 @@ const (
 	pauseButtonIndex = 2
 )
 
+var err error
 var buttons *tview.Form
 var running atomic.Bool
 var pcAddressInput *tview.InputField
 
 func main() {
+
+	configureLogging()
+
+	if Logging {
+		logger.Info("Starting Layout Control Program")
+	}
+
+	// Initialize the periph.io host
+	_, err = host.Init()
+	if err != nil {
+		return
+	}
+
 	/****************************************************************/
 	/***********      Set up Z80 emulator    ************************/
 	/****************************************************************/
