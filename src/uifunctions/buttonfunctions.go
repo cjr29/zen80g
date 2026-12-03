@@ -36,10 +36,9 @@ func StepCPU(cpu *z80.Z80, controller *devices.InterruptController, output *Term
 	registers *tview.TextView, displayAddress, stackStartAddress uint16,
 	pcAddressInput *tview.InputField) {
 
-	terminalInterruptActive := false
-	updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+	updateInterruptLine(cpu, controller)
 	cycles := cpu.Step()
-	updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+	updateInterruptLine(cpu, controller)
 	if output.TakeScrollRequest() {
 		status.ScrollToEnd()
 	}
@@ -60,9 +59,8 @@ func RunCPU(cpu *z80.Z80, controller *devices.InterruptController, output *Termi
 
 	// cycles := 0
 	lastRefresh := time.Now()
-	terminalInterruptActive := false
 	for running.Load() {
-		updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+		updateInterruptLine(cpu, controller)
 		if cpu.Halted && !cpu.INT {
 			time.Sleep(10 * time.Millisecond)
 			continue
@@ -74,7 +72,7 @@ func RunCPU(cpu *z80.Z80, controller *devices.InterruptController, output *Termi
 				status.ScrollToEnd()
 			})
 		}
-		updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+		updateInterruptLine(cpu, controller)
 		if time.Since(lastRefresh) >= 100*time.Millisecond {
 			app.QueueUpdateDraw(func() {
 				if !running.Load() {
@@ -113,14 +111,8 @@ func RunCPU(cpu *z80.Z80, controller *devices.InterruptController, output *Termi
 	})
 }
 
-func updateTerminalInterrupt(cpu *z80.Z80, controller *devices.InterruptController, active *bool) {
-	if controller.HasTerminalInput() {
-		*active = true
-		cpu.INT = true
-	} else if *active {
-		cpu.INT = false
-		*active = false
-	}
+func updateInterruptLine(cpu *z80.Z80, controller *devices.InterruptController) {
+	cpu.INT = controller.HasPendingInterrupt()
 }
 
 type TerminalOutputWriter struct {

@@ -10,26 +10,35 @@ import (
 	"github.com/ha1tch/zen80/z80"
 )
 
-func TestTerminalInputDrivesInterruptUntilBufferDrained(t *testing.T) {
+func TestInterruptLineTracksAllPendingSources(t *testing.T) {
 	controller := devices.NewInterruptController()
 	cpu := z80.New(memory.NewRAM(), controller)
-	active := false
+	switchSource, err := controller.RegisterInterruptSource("switches", 0x02)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	updateTerminalInterrupt(cpu, controller, &active)
-	if cpu.INT || active {
-		t.Fatal("terminal input should not interrupt before Enter submits a line")
+	updateInterruptLine(cpu, controller)
+	if cpu.INT {
+		t.Fatal("interrupt line should be low when no source is pending")
 	}
 
 	controller.QueueTerminalLine("A")
-	updateTerminalInterrupt(cpu, controller, &active)
-	if !cpu.INT || !active {
-		t.Fatal("submitted terminal line should assert the interrupt")
+	switchSource.Request()
+	updateInterruptLine(cpu, controller)
+	if !cpu.INT {
+		t.Fatal("pending sources should assert the interrupt")
 	}
 	controller.In(0)
 	controller.In(0)
-	updateTerminalInterrupt(cpu, controller, &active)
-	if cpu.INT || active {
-		t.Fatal("drained input should deassert the terminal interrupt")
+	updateInterruptLine(cpu, controller)
+	if !cpu.INT {
+		t.Fatal("draining terminal input should not clear another source's interrupt")
+	}
+	switchSource.Clear()
+	updateInterruptLine(cpu, controller)
+	if cpu.INT {
+		t.Fatal("clearing the final pending source should deassert the interrupt")
 	}
 }
 

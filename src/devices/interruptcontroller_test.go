@@ -53,23 +53,154 @@ func TestInterruptControllerMode2RequiresMemory(t *testing.T) {
 	}
 }
 
+func TestInterruptSourcesArbitrateByRegistrationOrder(t *testing.T) {
+	controller := NewInterruptController()
+	controller.SetInterruptVector(0x01)
+	first, err := controller.RegisterInterruptSource("switches", 0x12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := controller.RegisterInterruptSource("timer", 0x24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controller.QueueTerminalLine("T")
+
+	first.Request()
+	second.Request()
+	if got := controller.GetInterruptVector(); got != 0x12 {
+		t.Fatalf("GetInterruptVector() = %02X, want first source vector 12", got)
+	}
+	first.Clear()
+	if got := controller.GetInterruptVector(); got != 0x24 {
+		t.Fatalf("GetInterruptVector() = %02X, want second source vector 24", got)
+	}
+	second.Clear()
+	if got := controller.GetInterruptVector(); got != 0x01 {
+		t.Fatalf("GetInterruptVector() = %02X, want terminal vector 01", got)
+	}
+	controller.In(0)
+	controller.In(0)
+	if controller.HasPendingInterrupt() {
+		t.Fatal("no interrupt sources should remain pending")
+	}
+	if got := controller.GetInterruptVector(); got != 0x01 {
+		t.Fatalf("GetInterruptVector() with no pending source = %02X, want default vector 01", got)
+	}
+}
+
+func TestInterruptSourceRejectsDuplicateNames(t *testing.T) {
+	controller := NewInterruptController()
+	if _, err := controller.RegisterInterruptSource("switches", 0x12); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := controller.RegisterInterruptSource("switches", 0x24); err == nil {
+		t.Fatal("registering a duplicate interrupt source returned nil error")
+	}
+	if _, err := controller.RegisterInterruptSource("terminal", 0x24); err == nil {
+		t.Fatal("registering the reserved terminal source returned nil error")
+	}
+}
+
+func TestPendingInterruptSourceSelectsMode2Handler(t *testing.T) {
+	mem := memory.NewRAM()
+	controller := NewInterruptController()
+	const (
+		iRegister       = 0xE0
+		terminalVector  = 0x01
+		switchVector    = 0x12
+		terminalHandler = 0x1100
+		switchHandler   = 0x2200
+		returnAddress   = 0x4567
+	)
+	if err := controller.SetMode2Handler(mem, iRegister, terminalVector, terminalHandler); err != nil {
+		t.Fatal(err)
+	}
+	switchSource, err := controller.RegisterInterruptSource("switches", switchVector)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.InstallMode2Handler(mem, iRegister, switchVector, switchHandler); err != nil {
+		t.Fatal(err)
+	}
+	switchSource.Request()
+
+	cpu := z80.New(mem, controller)
+	cpu.IM = 2
+	cpu.I = iRegister
+	cpu.IFF1 = true
+	cpu.IFF2 = true
+	cpu.INT = controller.HasPendingInterrupt()
+	cpu.PC = returnAddress
+	cpu.SP = 0xFFFF
+
+	cpu.Step()
+	if cpu.PC != switchHandler {
+		t.Fatalf("PC = %#04x, want switch handler %#04x", cpu.PC, switchHandler)
+	}
+}
+
 func TestInterruptControllerReadsTerminalInputOneByteAtATime(t *testing.T) {
 	controller := NewInterruptController()
 	controller.QueueTerminalLine("Hi")
 
 	for _, want := range []uint8{'H', 'i', '\n'} {
 		if got := controller.In(0x4100); got != want {
-			t.Fatalf("In(%02X) = %02X, want %02X", terminalInputPort, got, want)
+			t.Fatalf("In(0x4100) = %02X, want %02X", got, want)
 		}
 	}
 	if controller.HasTerminalInput() {
 		t.Fatal("terminal input remains after all queued characters were read")
 	}
-	if got := controller.In(uint16(terminalInputPort)); got != 0 {
+	if got := controller.In(defaultTerminalInputPort); got != 0 {
 		t.Fatalf("empty terminal input read = %02X, want 00", got)
 	}
 	if got := controller.In(0x0001); got != 0xFF {
 		t.Fatalf("unmapped port read = %02X, want FF", got)
+	}
+}
+
+func TestInterruptControllerCanUseConfiguredPorts(t *testing.T) {
+	controller := NewInterruptController()
+	controller.SetTerminalInputPort(0x1234)
+	controller.SetTerminalOutputPort(0xABCD)
+	controller.QueueTerminalLine("P")
+
+	if got := controller.In(0x1234); got != 'P' {
+		t.Fatalf("In(0x1234) = %02X, want %02X", got, 'P')
+	}
+	if got := controller.In(0x0034); got != 0xFF {
+		t.Fatalf("In(0x0034) = %02X, want unmapped value FF", got)
+	}
+
+	var output []uint8
+	controller.SetTerminalOutputHandler(func(value uint8) {
+		output = append(output, value)
+	})
+	controller.Out(0xABCD, 'Q')
+	controller.Out(0x00CD, 'R')
+	if len(output) != 1 || output[0] != 'Q' {
+		t.Fatalf("terminal output = %q, want %q", output, []uint8{'Q'})
+	}
+}
+
+func TestInterruptControllerConfiguredEightBitPortsMatchLowByte(t *testing.T) {
+	controller := NewInterruptController()
+	controller.SetTerminalInputPort(0x42)
+	controller.SetTerminalOutputPort(0x43)
+	controller.QueueTerminalLine("X")
+
+	if got := controller.In(0xAB42); got != 'X' {
+		t.Fatalf("In(0xAB42) = %02X, want %02X", got, 'X')
+	}
+
+	var output uint8
+	controller.SetTerminalOutputHandler(func(value uint8) {
+		output = value
+	})
+	controller.Out(0xAB43, 'Y')
+	if output != 'Y' {
+		t.Fatalf("terminal output = %02X, want %02X", output, 'Y')
 	}
 }
 
