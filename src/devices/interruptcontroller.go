@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"sync"
 
-	zenio "github.com/ha1tch/zen80/io"
+	zen80io "github.com/ha1tch/zen80/io"
 	"github.com/ha1tch/zen80/z80"
 )
 
@@ -20,8 +20,7 @@ const terminalOutputPort uint8 = 0x00
 var _ z80.InterruptController = (*InterruptController)(nil)
 
 type InterruptController struct {
-	*zenio.MappedIO
-
+	*zen80io.MappedIO
 	mu                    sync.RWMutex
 	interruptVector       uint8
 	mode0Instruction      []uint8
@@ -31,7 +30,7 @@ type InterruptController struct {
 
 func NewInterruptController() *InterruptController {
 	return &InterruptController{
-		MappedIO:         zenio.NewMappedIO(),
+		MappedIO:         zen80io.NewMappedIO(),
 		interruptVector:  0x00,
 		mode0Instruction: []uint8{0xFF},
 	}

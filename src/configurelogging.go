@@ -14,8 +14,8 @@ const (
 	LogLevel = slog.LevelError // Production logging level. Change to Debug for development.
 	// LogLevel = slog.LevelDebug // Change to Error for production
 	// LogLevel = slog.LevelInfo // Change to Error for production
-	logDir  = "/var/log/zen80g"
-	logFile = "/var/log/zen80g/zen80g.log"
+	logDir  = "~/log/zen80g"
+	logFile = "~/log/zen80g/zen80g.log"
 )
 
 var logger *slog.Logger

@@ -33,7 +33,7 @@ DEFS 256-3
 ;************** INTERRUPT VECTOR TABLE **************
 ; 0x0100 - 0x01ff reserved for interrupt vector table
 ; Interrupt Vector Table
-; First 3 words - 2 byte address per vector on even boundary
+; First 2 words - 2 byte address per vector on even boundary
 DW IHDLR_TERMINAL       ; vector 0 - interrupt on keyboard Enter pressed
 DW IHDLR_UNKNOWN        ; vector 2
 DW IHDLR_UNKNOWN        ; vector 4

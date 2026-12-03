@@ -29,11 +29,11 @@ import (
 
 const (
 	// The address of the interrupt service routine for the demo program.
-	interruptVectorTable = 0xEE00
+	interruptVectorTable = 0x0100
 	// The interrupt vector for the demo program.
 	vector = 0x00
+	// UI stuff
 	gray   = tcell.ColorGray
-
 	pauseButtonIndex = 2
 )
 
@@ -47,7 +47,7 @@ func main() {
 	configureLogging()
 
 	if Logging {
-		logger.Info("Starting Layout Control Program")
+		logger.Info("Starting z80g")
 	}
 
 	// Initialize the periph.io host
@@ -66,8 +66,9 @@ func main() {
 	mem := memory.NewRAM()
 	terminalController := devices.NewInterruptController()
 	cpu := z80.New(mem, terminalController)
-	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0xE0 (default)
+	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0x01 (default)
 	cpu.IM = 2
+	cpu.I = vector
 	// Set the terminal's interrupt vector and install its handler address in the Z80's Mode 2 vector table.
 	terminalController.SetMode2Handler(mem, cpu.I, vector, interruptVectorTable)
 

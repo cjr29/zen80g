@@ -1,5 +1,11 @@
 package uifunctions
 
+/*
+	statuslights.go implements a Z80 status lights display that renders eight independently controllable red indicators.
+	It provides methods to set the state of each light by index or by bitmask, and to clear all lights.
+	The LEDStatusLights struct uses a tview.TextView to render the lights in a terminal UI.
+*/
+
 import (
 	"fmt"
 	"strconv"
