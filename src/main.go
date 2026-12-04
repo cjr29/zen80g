@@ -28,10 +28,6 @@ import (
 )
 
 const (
-	// The address of the interrupt service routine for the demo program.
-	interruptVectorTable = 0x0100
-	// The interrupt vector for the demo program.
-	vector = 0x00
 	// UI stuff
 	gray   = tcell.ColorGray
 	pauseButtonIndex = 2
