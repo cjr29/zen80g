@@ -10,9 +10,6 @@ import (
 	"github.com/ha1tch/zen80/z80"
 )
 
-const defaultTerminalInputPort uint16 = 0x00
-const defaultTerminalOutputPort uint16 = 0x00
-
 var _ z80.InterruptController = (*InterruptController)(nil)
 
 type InterruptController struct {
@@ -20,18 +17,12 @@ type InterruptController struct {
 	mu                     sync.RWMutex
 	interruptVector        uint8
 	mode0Instruction       []uint8
-	terminalInput          []byte
-	terminalInputPort      uint16
-	terminalOutputPort     uint16
-	terminalOutputHandler  func(uint8)
 	interruptSources       []*InterruptSource
 	interruptSourcesByName map[string]*InterruptSource
-	terminalInterrupt      *InterruptSource
 }
 
 // InterruptSource represents one device's interrupt request and Mode 2 vector.
-// Device sources are checked in registration order; the terminal source has
-// lower priority than registered device sources.
+// Sources are checked in registration order, which determines their priority.
 type InterruptSource struct {
 	controller *InterruptController
 	name       string
@@ -44,16 +35,8 @@ func NewInterruptController() *InterruptController {
 		MappedIO:               zen80io.NewMappedIO(),
 		interruptVector:        0x00,
 		mode0Instruction:       []uint8{0xFF},
-		terminalInputPort:      defaultTerminalInputPort,
-		terminalOutputPort:     defaultTerminalOutputPort,
 		interruptSourcesByName: make(map[string]*InterruptSource),
 	}
-	controller.terminalInterrupt = &InterruptSource{
-		controller: controller,
-		name:       "terminal",
-	}
-	controller.interruptSources = append(controller.interruptSources, controller.terminalInterrupt)
-	controller.interruptSourcesByName[controller.terminalInterrupt.name] = controller.terminalInterrupt
 	return controller
 }
 
@@ -71,12 +54,10 @@ func (c *InterruptController) GetInterruptVector() uint8 {
 func (c *InterruptController) SetInterruptVector(vector uint8) {
 	c.mu.Lock()
 	c.interruptVector = vector
-	c.terminalInterrupt.vector = vector
 	c.mu.Unlock()
 }
 
-// SetMode2Handler installs a Mode 2 handler and sets the default and terminal
-// interrupt vector. Use InstallMode2Handler for additional device vectors.
+// SetMode2Handler installs a Mode 2 handler and sets the default interrupt vector.
 func (c *InterruptController) SetMode2Handler(mem z80.MemoryInterface, iRegister, vector uint8, handlerAddress uint16) error {
 	if err := c.InstallMode2Handler(mem, iRegister, vector, handlerAddress); err != nil {
 		return err
@@ -98,8 +79,32 @@ func (c *InterruptController) InstallMode2Handler(mem z80.MemoryInterface, iRegi
 	return nil
 }
 
+// InterruptDevice is a port-mapped device that can request interrupts.
+type InterruptDevice interface {
+	In(port uint16) uint8
+	Out(port uint16, value uint8)
+	SetInterruptSource(*InterruptSource)
+}
+
+// RegisterDevice maps a device's input and output ports and registers its
+// interrupt source. Ports below 0x100 use the emulator's low-byte decoding.
+func (c *InterruptController) RegisterDevice(name string, vector uint8, inputPort, outputPort uint16, device InterruptDevice) (*InterruptSource, error) {
+	if device == nil {
+		return nil, fmt.Errorf("interrupt device %q is nil", name)
+	}
+	source, err := c.RegisterInterruptSource(name, vector)
+	if err != nil {
+		return nil, err
+	}
+
+	device.SetInterruptSource(source)
+	c.RegisterReadHandler(inputPort, device.In)
+	c.RegisterWriteHandler(outputPort, device.Out)
+	return source, nil
+}
+
 // RegisterInterruptSource adds an interrupting device. Earlier registrations
-// have higher priority. The name must be unique; "terminal" is reserved.
+// have higher priority. The name must be unique.
 func (c *InterruptController) RegisterInterruptSource(name string, vector uint8) (*InterruptSource, error) {
 	if name == "" {
 		return nil, fmt.Errorf("interrupt source name cannot be empty")
@@ -116,10 +121,7 @@ func (c *InterruptController) RegisterInterruptSource(name string, vector uint8)
 		name:       name,
 		vector:     vector,
 	}
-	terminalIndex := len(c.interruptSources) - 1
-	c.interruptSources = append(c.interruptSources, nil)
-	copy(c.interruptSources[terminalIndex+1:], c.interruptSources[terminalIndex:])
-	c.interruptSources[terminalIndex] = source
+	c.interruptSources = append(c.interruptSources, source)
 	c.interruptSourcesByName[name] = source
 	return source, nil
 }
@@ -172,83 +174,4 @@ func (c *InterruptController) SetMode0Instruction(instruction []uint8) error {
 	c.mode0Instruction = append([]uint8(nil), instruction...)
 	c.mu.Unlock()
 	return nil
-}
-
-// QueueTerminalLine queues a complete terminal line, including its line feed.
-func (c *InterruptController) QueueTerminalLine(line string) {
-	input := append([]byte(line), '\n')
-	c.mu.Lock()
-	c.terminalInput = append(c.terminalInput, input...)
-	c.terminalInterrupt.pending = true
-	c.mu.Unlock()
-}
-
-// HasTerminalInput reports whether unread terminal characters remain.
-func (c *InterruptController) HasTerminalInput() bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return len(c.terminalInput) > 0
-}
-
-// SetTerminalInputPort selects the port used to read queued terminal input.
-// Ports below 0x100 also match accesses with the same low byte.
-func (c *InterruptController) SetTerminalInputPort(port uint16) {
-	c.mu.Lock()
-	c.terminalInputPort = port
-	c.mu.Unlock()
-}
-
-// In returns the next queued character when the terminal input port is read.
-func (c *InterruptController) In(port uint16) uint8 {
-	c.mu.Lock()
-	if !matchesPort(port, c.terminalInputPort) {
-		c.mu.Unlock()
-		return c.MappedIO.In(port)
-	}
-	if len(c.terminalInput) == 0 {
-		c.mu.Unlock()
-		return 0
-	}
-	character := c.terminalInput[0]
-	c.terminalInput = c.terminalInput[1:]
-	if len(c.terminalInput) == 0 {
-		c.terminalInterrupt.pending = false
-	}
-	c.mu.Unlock()
-	return character
-}
-
-// SetTerminalOutputPort selects the port whose writes are sent to the terminal handler.
-// Ports below 0x100 also match accesses with the same low byte.
-func (c *InterruptController) SetTerminalOutputPort(port uint16) {
-	c.mu.Lock()
-	c.terminalOutputPort = port
-	c.mu.Unlock()
-}
-
-// SetTerminalOutputHandler sets the function called for each byte written to
-// the terminal output port.
-func (c *InterruptController) SetTerminalOutputHandler(handler func(uint8)) {
-	c.mu.Lock()
-	c.terminalOutputHandler = handler
-	c.mu.Unlock()
-}
-
-// Out sends one byte written to the terminal output port to its handler.
-func (c *InterruptController) Out(port uint16, value uint8) {
-	c.mu.RLock()
-	if !matchesPort(port, c.terminalOutputPort) {
-		c.mu.RUnlock()
-		c.MappedIO.Out(port, value)
-		return
-	}
-	handler := c.terminalOutputHandler
-	c.mu.RUnlock()
-	if handler != nil {
-		handler(value)
-	}
-}
-
-func matchesPort(accessPort, configuredPort uint16) bool {
-	return accessPort == configuredPort || (configuredPort < 0x100 && accessPort&0xFF == configuredPort)
 }

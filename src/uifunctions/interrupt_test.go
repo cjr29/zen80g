@@ -17,13 +17,17 @@ func TestInterruptLineTracksAllPendingSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	terminal := devices.NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0, 0, terminal); err != nil {
+		t.Fatal(err)
+	}
 
 	updateInterruptLine(cpu, controller)
 	if cpu.INT {
 		t.Fatal("interrupt line should be low when no source is pending")
 	}
 
-	controller.QueueTerminalLine("A")
+	terminal.QueueLine("A")
 	switchSource.Request()
 	updateInterruptLine(cpu, controller)
 	if !cpu.INT {
@@ -47,7 +51,11 @@ func TestZ80OutWritesAccumulatorToTerminal(t *testing.T) {
 	controller := devices.NewInterruptController()
 	status := tview.NewTextView()
 	output := NewTerminalOutputWriter(status)
-	controller.SetTerminalOutputHandler(output.WriteCharacter)
+	terminal := devices.NewTerminalDevice()
+	terminal.SetOutputHandler(output.WriteCharacter)
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0, 0, terminal); err != nil {
+		t.Fatal(err)
+	}
 	mem.Load(0x0100, []uint8{0xD3, 0x00}) // OUT (0),A
 	cpu := z80.New(mem, controller)
 	cpu.PC = 0x0100

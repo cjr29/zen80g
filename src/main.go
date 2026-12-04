@@ -29,7 +29,7 @@ import (
 
 const (
 	// UI stuff
-	gray   = tcell.ColorGray
+	gray             = tcell.ColorGray
 	pauseButtonIndex = 2
 )
 
@@ -61,12 +61,17 @@ func main() {
 	// Create memory and I/O
 	mem := memory.NewRAM()
 	terminalController := devices.NewInterruptController()
+	terminalDevice := devices.NewTerminalDevice()
 	cpu := z80.New(mem, terminalController)
 	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0x01 (default)
 	cpu.IM = 2
 	cpu.I = vector
-	// Set the terminal's interrupt vector and install its handler address in the Z80's Mode 2 vector table.
-	terminalController.SetMode2Handler(mem, cpu.I, vector, interruptVectorTable)
+	if err := terminalController.InstallMode2Handler(mem, cpu.I, vector, interruptVectorTable); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := terminalController.RegisterDevice("terminal", vector, 0x00, 0x00, terminalDevice); err != nil {
+		log.Fatal(err)
+	}
 
 	// Load a default program for demo purposes. This program adds 5 and 3 and halts.
 	program := []uint8{
@@ -126,7 +131,7 @@ func main() {
 		SetScrollable(true)
 	status.SetBackgroundColor(gray)
 	terminalOutput := uifunctions.NewTerminalOutputWriter(status)
-	terminalController.SetTerminalOutputHandler(terminalOutput.WriteCharacter)
+	terminalDevice.SetOutputHandler(terminalOutput.WriteCharacter)
 	if startupStatus != "" {
 		uifunctions.AppendStatus(status, startupStatus)
 	}
@@ -185,7 +190,7 @@ func main() {
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
 		// 	uifunctions.AppendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))
 		default:
-			terminalController.QueueTerminalLine(inputLine)
+			terminalDevice.QueueLine(inputLine)
 		}
 	})
 

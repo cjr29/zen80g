@@ -64,7 +64,11 @@ func TestInterruptSourcesArbitrateByRegistrationOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	controller.QueueTerminalLine("T")
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0x00, 0x00, terminal); err != nil {
+		t.Fatal(err)
+	}
+	terminal.QueueLine("T")
 
 	first.Request()
 	second.Request()
@@ -97,8 +101,8 @@ func TestInterruptSourceRejectsDuplicateNames(t *testing.T) {
 	if _, err := controller.RegisterInterruptSource("switches", 0x24); err == nil {
 		t.Fatal("registering a duplicate interrupt source returned nil error")
 	}
-	if _, err := controller.RegisterInterruptSource("terminal", 0x24); err == nil {
-		t.Fatal("registering the reserved terminal source returned nil error")
+	if _, err := controller.RegisterInterruptSource("terminal", 0x24); err != nil {
+		t.Fatalf("registering a non-reserved source name returned error: %v", err)
 	}
 }
 
@@ -113,7 +117,11 @@ func TestPendingInterruptSourceSelectsMode2Handler(t *testing.T) {
 		switchHandler   = 0x2200
 		returnAddress   = 0x4567
 	)
-	if err := controller.SetMode2Handler(mem, iRegister, terminalVector, terminalHandler); err != nil {
+	if err := controller.InstallMode2Handler(mem, iRegister, terminalVector, terminalHandler); err != nil {
+		t.Fatal(err)
+	}
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", terminalVector, 0, 0, terminal); err != nil {
 		t.Fatal(err)
 	}
 	switchSource, err := controller.RegisterInterruptSource("switches", switchVector)
@@ -142,17 +150,21 @@ func TestPendingInterruptSourceSelectsMode2Handler(t *testing.T) {
 
 func TestInterruptControllerReadsTerminalInputOneByteAtATime(t *testing.T) {
 	controller := NewInterruptController()
-	controller.QueueTerminalLine("Hi")
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0, 0, terminal); err != nil {
+		t.Fatal(err)
+	}
+	terminal.QueueLine("Hi")
 
 	for _, want := range []uint8{'H', 'i', '\n'} {
 		if got := controller.In(0x4100); got != want {
 			t.Fatalf("In(0x4100) = %02X, want %02X", got, want)
 		}
 	}
-	if controller.HasTerminalInput() {
+	if terminal.HasInput() {
 		t.Fatal("terminal input remains after all queued characters were read")
 	}
-	if got := controller.In(defaultTerminalInputPort); got != 0 {
+	if got := controller.In(0); got != 0 {
 		t.Fatalf("empty terminal input read = %02X, want 00", got)
 	}
 	if got := controller.In(0x0001); got != 0xFF {
@@ -162,9 +174,11 @@ func TestInterruptControllerReadsTerminalInputOneByteAtATime(t *testing.T) {
 
 func TestInterruptControllerCanUseConfiguredPorts(t *testing.T) {
 	controller := NewInterruptController()
-	controller.SetTerminalInputPort(0x1234)
-	controller.SetTerminalOutputPort(0xABCD)
-	controller.QueueTerminalLine("P")
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0x1234, 0xABCD, terminal); err != nil {
+		t.Fatal(err)
+	}
+	terminal.QueueLine("P")
 
 	if got := controller.In(0x1234); got != 'P' {
 		t.Fatalf("In(0x1234) = %02X, want %02X", got, 'P')
@@ -174,7 +188,7 @@ func TestInterruptControllerCanUseConfiguredPorts(t *testing.T) {
 	}
 
 	var output []uint8
-	controller.SetTerminalOutputHandler(func(value uint8) {
+	terminal.SetOutputHandler(func(value uint8) {
 		output = append(output, value)
 	})
 	controller.Out(0xABCD, 'Q')
@@ -186,16 +200,18 @@ func TestInterruptControllerCanUseConfiguredPorts(t *testing.T) {
 
 func TestInterruptControllerConfiguredEightBitPortsMatchLowByte(t *testing.T) {
 	controller := NewInterruptController()
-	controller.SetTerminalInputPort(0x42)
-	controller.SetTerminalOutputPort(0x43)
-	controller.QueueTerminalLine("X")
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", 0x01, 0x42, 0x43, terminal); err != nil {
+		t.Fatal(err)
+	}
+	terminal.QueueLine("X")
 
 	if got := controller.In(0xAB42); got != 'X' {
 		t.Fatalf("In(0xAB42) = %02X, want %02X", got, 'X')
 	}
 
 	var output uint8
-	controller.SetTerminalOutputHandler(func(value uint8) {
+	terminal.SetOutputHandler(func(value uint8) {
 		output = value
 	})
 	controller.Out(0xAB43, 'Y')
@@ -218,7 +234,11 @@ func TestMode2HandlerCanReadTerminalInput(t *testing.T) {
 	}
 	mem.Write(handler, 0xDB) // IN A,(0)
 	mem.Write(handler+1, 0x00)
-	controller.QueueTerminalLine("K")
+	terminal := NewTerminalDevice()
+	if _, err := controller.RegisterDevice("terminal", vector, 0, 0, terminal); err != nil {
+		t.Fatal(err)
+	}
+	terminal.QueueLine("K")
 
 	cpu := z80.New(mem, controller)
 	cpu.IM = 2
@@ -237,7 +257,7 @@ func TestMode2HandlerCanReadTerminalInput(t *testing.T) {
 	if cpu.A != 'K' {
 		t.Fatalf("A after IN = %02X, want %02X", cpu.A, 'K')
 	}
-	if !controller.HasTerminalInput() {
+	if !terminal.HasInput() {
 		t.Fatal("newline terminator should still be buffered")
 	}
 }
