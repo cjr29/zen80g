@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -41,18 +42,20 @@ func main() {
 		logger.Info("Starting z80g")
 	}
 
-	// COnfigure the I2C bus and devices. If there is an error, log it and exit.
-	if err := devices.ConfigureI2C(); err != nil {
-		log.Fatalf("Failed to configure I2C: %v", err)
-	}
+	if runtime.GOOS != "darwin" {
+		// Configure the I2C bus and devices.
+		if err := devices.ConfigureI2C(); err != nil {
+			logger.Error(fmt.Sprintf("Failed to initialize periph host: %v", err))
+		}
 
-	/****************************************************************/
-	/***********      TESTING                ************************/
-	/****************************************************************/
-	// Test the LED block by turning on all LEDs, then turning them off one by one.
-	leds := devices.GetLEDBlock()
-	if err := leds.OnAll(); err != nil {
-		log.Fatalf("Failed to turn on all LEDs: %v", err)
+		/****************************************************************/
+		/***********      TESTING                ************************/
+		/****************************************************************/
+		// Test the LED block by turning on all LEDs, then turning them off one by one.
+		leds := devices.GetLEDBlock()
+		if err := leds.OnAll(); err != nil {
+			log.Fatalf("Failed to turn on all LEDs: %v", err)
+		}
 	}
 	// for i := 0; i < 8; i++ {
 	// 	if err := devices.SetLED(i, true); err != nil {
