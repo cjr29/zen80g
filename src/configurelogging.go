@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -14,8 +15,6 @@ const (
 	LogLevel = slog.LevelError // Production logging level. Change to Debug for development.
 	// LogLevel = slog.LevelDebug // Change to Error for production
 	// LogLevel = slog.LevelInfo // Change to Error for production
-	logDir  = "~/log/zen80g"
-	logFile = "~/log/zen80g/zen80g.log"
 )
 
 var logger *slog.Logger
@@ -28,11 +27,18 @@ type fileHandler struct {
 }
 
 func configureLogging() {
-	var err error
-	if err = ensureLogDir(); err != nil {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to get home dir: %v\n", err)
+		os.Exit(1)
+	}
+
+	logDir := filepath.Join(homeDir, "log", "zen80g")
+	if err = ensureLogDir(logDir); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create log dir: %v\n", err)
 		os.Exit(1)
 	}
+	logFile := filepath.Join(logDir, "zen80g.log")
 	logFh, err = newFileHandler(logFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to open log file: %v\n", err)
@@ -42,8 +48,8 @@ func configureLogging() {
 	logger.Info(fmt.Sprintf("*** zen80g started *** Logging configured for %s.", LogLevel.String()))
 }
 
-func ensureLogDir() error {
-	return os.MkdirAll(logDir, 0o755)
+func ensureLogDir(path string) error {
+	return os.MkdirAll(path, 0o755)
 }
 
 func newFileHandler(path string) (*fileHandler, error) {

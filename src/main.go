@@ -29,7 +29,6 @@ const (
 	pauseButtonIndex = 2
 )
 
-var err error
 var buttons *tview.Form
 var running atomic.Bool
 var pcAddressInput *tview.InputField
