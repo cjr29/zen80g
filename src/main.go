@@ -18,10 +18,6 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
-	"periph.io/x/host/v3"
-
-	"github.com/ha1tch/zen80/memory"
-	"github.com/ha1tch/zen80/z80"
 
 	"github.com/cjr29/zen80g/src/devices"
 	"github.com/cjr29/zen80g/src/uifunctions"
@@ -46,11 +42,31 @@ func main() {
 		logger.Info("Starting z80g")
 	}
 
-	// Initialize the periph.io host
-	_, err = host.Init()
-	if err != nil {
-		return
+	// COnfigure the I2C bus and devices. If there is an error, log it and exit.
+	if err := devices.ConfigureI2C(); err != nil {
+		log.Fatalf("Failed to configure I2C: %v", err)
 	}
+
+	/****************************************************************/
+	/***********      TESTING                ************************/
+	/****************************************************************/
+	// Test the LED block by turning on all LEDs, then turning them off one by one.
+	leds := devices.GetLEDBlock()
+	if err := leds.OnAll(); err != nil {
+		log.Fatalf("Failed to turn on all LEDs: %v", err)
+	}
+	// for i := 0; i < 8; i++ {
+	// 	if err := devices.SetLED(i, true); err != nil {
+	// 		log.Fatalf("Failed to turn on LED %d: %v", i, err)
+	// 	}
+	// }
+	// Delay for a moment to see the LEDs on, then turn them off one by one.
+
+	// for i := 0; i < 8; i++ {
+	// 	if err := devices.SetLED(i, false); err != nil {
+	// 		log.Fatalf("Failed to turn off LED %d: %v", i, err)
+	// 	}
+	// }
 
 	/****************************************************************/
 	/***********      Set up Z80 emulator    ************************/
@@ -58,20 +74,7 @@ func main() {
 	programPath := flag.String("program", "", "path to a raw Z80 binary to run")
 	flag.Parse()
 
-	// Create memory and I/O
-	mem := memory.NewRAM()
-	terminalController := devices.NewInterruptController()
-	terminalDevice := devices.NewTerminalDevice()
-	cpu := z80.New(mem, terminalController)
-	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0x01 (default)
-	cpu.IM = 2
-	cpu.I = vector
-	if err := terminalController.InstallMode2Handler(mem, cpu.I, vector, interruptVectorTable); err != nil {
-		log.Fatal(err)
-	}
-	if _, err := terminalController.RegisterDevice("terminal", vector, 0x00, 0x00, terminalDevice); err != nil {
-		log.Fatal(err)
-	}
+	configureCPU()
 
 	// Load a default program for demo purposes. This program adds 5 and 3 and halts.
 	program := []uint8{
@@ -164,7 +167,7 @@ func main() {
 		case "!!reset":
 			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		case "!!step":
-			uifunctions.StepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.StepCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		case "!!run":
 			if !running.CompareAndSwap(false, true) {
 				uifunctions.AppendStatus(status, "CPU is already running.")
@@ -173,7 +176,7 @@ func main() {
 			uifunctions.AppendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
 			uifunctions.SetRunControlsEnabled(buttons, false)
 			app.SetFocus(buttons.GetButton(pauseButtonIndex))
-			go uifunctions.RunCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
+			go uifunctions.RunCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
 		case "!!pause":
 			if !running.CompareAndSwap(true, false) {
 				uifunctions.AppendStatus(status, "CPU is not running.")
@@ -483,7 +486,7 @@ func main() {
 			if running.Load() {
 				return
 			}
-			uifunctions.StepCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
+			uifunctions.StepCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
 		AddButton("[green]Run", func() {
 			if !running.CompareAndSwap(false, true) {
@@ -492,7 +495,7 @@ func main() {
 			uifunctions.AppendStatus(status, fmt.Sprintf("Running from address %04X.", cpu.PC))
 			uifunctions.SetRunControlsEnabled(buttons, false)
 			app.SetFocus(buttons.GetButton(pauseButtonIndex))
-			go uifunctions.RunCPU(cpu, terminalController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
+			go uifunctions.RunCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
 		}).
 		AddButton("[yellow]Pause", func() {
 			if !running.CompareAndSwap(true, false) {

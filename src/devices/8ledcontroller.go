@@ -4,13 +4,13 @@ import "sync"
 import zen80io "github.com/ha1tch/zen80/io"
 
 /*
-	The LEDBBlock struct represents a block of 8 LEDs, where each LED can be individually controlled.
+	The LEDBlock struct represents a block of 8 LEDs, where each LED can be individually controlled.
 	These functions will be used by the zen80 MappedIO functions to read and write the state of the LEDs
 	from the memory-mapped I/O space. The LEDBlock struct contains a status register that holds the state of each LED.
 	There is only one port address (0x01) for the LED block, and the state of the LEDs can be read or written to this port.
 */
 
-const LEDPort uint8 = 0x01 // Z80 Port address for the LED block
+const LEDPort uint8 = 0x02 // Z80 Port address for the LED block
 const defaultStatus = 0xFF // Default state of the LED block, all LEDs off (bit = 1 is OFF, bit = 0 is ON)
 var LEDBlkState byte = 0xFF // Initial state of the LED block, 8 bits 0-7 (all LEDs off, bit = 0 is ON, 1 is OFF)
 
