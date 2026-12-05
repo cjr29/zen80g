@@ -12,8 +12,8 @@ import (
 
 const (
 	Logging  = true            // Always on for logging. Set level with LogLevel property
-	LogLevel = slog.LevelError // Production logging level. Change to Debug for development.
-	// LogLevel = slog.LevelDebug // Change to Error for production
+	// LogLevel = slog.LevelError // Production logging level. Change to Debug for development.
+	LogLevel = slog.LevelDebug // Change to Error for production
 	// LogLevel = slog.LevelInfo // Change to Error for production
 )
 
