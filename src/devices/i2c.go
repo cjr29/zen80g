@@ -2,7 +2,6 @@ package devices
 
 import (
 	"fmt"
-	"io"
 	"sync"
 
 	"periph.io/x/conn/v3/i2c"
@@ -46,7 +45,7 @@ func ConfigureI2C() error {
 	}
 
 	newLEDs := &ledBlock{
-		device: &i2c.Dev{Addr: 0x20, Bus: newBus},
+		device: &i2c.Dev{Addr: LEDBlockAddress, Bus: newBus},
 		state:  0xff,
 	}
 	if err := newLEDs.OffAll(); err != nil {
@@ -113,12 +112,8 @@ func (l *ledBlock) writeState(state byte) error {
 }
 
 func (l *ledBlock) writeStateLocked(state byte) error {
-	n, err := l.device.Write([]byte{state})
-	if err != nil {
+	if err := l.device.Tx([]byte{state}, nil); err != nil {
 		return fmt.Errorf("write LED state: %w", err)
-	}
-	if n != 1 {
-		return fmt.Errorf("write LED state: %w", io.ErrShortWrite)
 	}
 	l.state = state
 	return nil

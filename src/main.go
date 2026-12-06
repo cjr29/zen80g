@@ -45,7 +45,7 @@ func main() {
 	if runtime.GOOS != "darwin" {
 		// Configure the I2C bus and devices.
 		if err := devices.ConfigureI2C(); err != nil {
-			logger.Error(fmt.Sprintf("Failed to initialize periph host: %v", err))
+			log.Fatalf("Failed to initialize I2C devices: %v", err)
 		}
 
 		/****************************************************************/
@@ -57,7 +57,7 @@ func main() {
 			log.Fatalf("Failed to turn on all LEDs: %v", err)
 		}
 	}
-	
+
 	// for i := 0; i < 8; i++ {
 	// 	if err := devices.SetLED(i, true); err != nil {
 	// 		log.Fatalf("Failed to turn on LED %d: %v", i, err)

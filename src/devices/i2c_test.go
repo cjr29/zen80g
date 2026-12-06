@@ -9,19 +9,21 @@ import (
 )
 
 type fakeI2CBus struct {
-	writes   [][]byte
-	readByte byte
-	err      error
+	addresses []uint16
+	writes    [][]byte
+	readByte  byte
+	err       error
 }
 
 func (b *fakeI2CBus) String() string { return "fake" }
 
 func (b *fakeI2CBus) SetSpeed(physic.Frequency) error { return nil }
 
-func (b *fakeI2CBus) Tx(_ uint16, write, read []byte) error {
+func (b *fakeI2CBus) Tx(address uint16, write, read []byte) error {
 	if b.err != nil {
 		return b.err
 	}
+	b.addresses = append(b.addresses, address)
 	if write != nil {
 		b.writes = append(b.writes, append([]byte(nil), write...))
 	}
@@ -35,19 +37,19 @@ func TestLEDBlockWritesActiveLowBits(t *testing.T) {
 	bus := &fakeI2CBus{}
 	block := &ledBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
 
-	if err := block.on(0); err != nil {
+	if err := block.On(0); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.on(7); err != nil {
+	if err := block.On(7); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.off(0); err != nil {
+	if err := block.Off(0); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.offAll(); err != nil {
+	if err := block.OffAll(); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.onAll(); err != nil {
+	if err := block.OnAll(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,9 +58,15 @@ func TestLEDBlockWritesActiveLowBits(t *testing.T) {
 		t.Fatalf("got %d writes, want %d", len(bus.writes), len(want))
 	}
 	for i := range want {
+		if bus.addresses[i] != LEDBlockAddress {
+			t.Errorf("transaction %d address = %#x, want %#x", i, bus.addresses[i], LEDBlockAddress)
+		}
 		if len(bus.writes[i]) != 1 || bus.writes[i][0] != want[i][0] {
 			t.Errorf("write %d = %v, want %v", i, bus.writes[i], want[i])
 		}
+	}
+	if bus.writes[len(bus.writes)-1][0] != 0x00 {
+		t.Fatalf("OnAll sent %#02x, want 0x00", bus.writes[len(bus.writes)-1][0])
 	}
 }
 
@@ -67,7 +75,7 @@ func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	led := &ledBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
 	switches := &switchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
 
-	if err := led.on(8); err == nil {
+	if err := led.On(8); err == nil {
 		t.Fatal("on(8) returned nil error")
 	}
 	if _, err := switches.getState(-1); err == nil {
@@ -75,7 +83,7 @@ func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	}
 
 	bus.err = errors.New("bus failure")
-	if err := led.onAll(); err == nil {
+	if err := led.OnAll(); err == nil {
 		t.Fatal("onAll returned nil error on bus failure")
 	}
 	if _, err := switches.getState(0); err == nil {
