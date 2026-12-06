@@ -37,7 +37,7 @@ func NewLEDStatusLights() *LEDStatusLights {
 	return lights
 }
 
-// SetLED sets one light by index, from left to right.
+// SetStatusLED sets one light by bit index, with bit 0 at the right.
 func (l *LEDStatusLights) SetStatusLED(index int, on bool) error {
 	if index < 0 || index >= LEDCount {
 		return fmt.Errorf("LED index %d is out of range; expected 0 to %d", index, LEDCount-1)
@@ -56,7 +56,7 @@ func (l *LEDStatusLights) SetStatusLED(index int, on bool) error {
 	return nil
 }
 
-// SetStatusState sets all lights from a bitmask, with bit 0 mapped to the leftmost light.
+// SetStatusState sets all lights from a bitmask, with bit 0 mapped to the rightmost light.
 func (l *LEDStatusLights) SetStatusState(state uint8) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -72,7 +72,7 @@ func (l *LEDStatusLights) ClearStatus() {
 
 // SetStatus turns on all eight indicators.
 func (l *LEDStatusLights) SetStatus() {
-	l.SetStatusState(0)
+	l.SetStatusState(0xff)
 }
 
 // GetState returns the current indicator bitmask.
@@ -84,14 +84,15 @@ func (l *LEDStatusLights) GetState() uint8 {
 
 func (l *LEDStatusLights) renderLocked() {
 	var text strings.Builder
-	for index := 0; index < LEDCount; index++ {
-		if index > 0 {
+	for index := LEDCount - 1; index >= 0; index-- {
+		if index < LEDCount-1 {
 			text.WriteByte(' ')
 		}
+		text.WriteString(strconv.Itoa(index))
 		if l.state&(1<<index) != 0 {
-			text.WriteString(strconv.Itoa(index)+":[red]●[-]")
+			text.WriteString(":[red]●[-]")
 		} else {
-			text.WriteString(strconv.Itoa(index)+":[#500000]●[-]")
+			text.WriteString(":[#500000]●[-]")
 		}
 	}
 	l.TextView.SetText(text.String())
