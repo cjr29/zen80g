@@ -196,29 +196,44 @@ func main() {
 			// Trigger the terminal's interrupt handler
 			//cpu.INT = true
 			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
-		case "!!ledon3":
-			if err := leds.On(3); err != nil {
-				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 3: %v", err))
-			} else {
-				if err := statusLights.SetStatusLED(3, true); err != nil {
-					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
-				}
-				uifunctions.AppendStatus(status, "LED 3 turned on.")
-			}
-		case "!!ledoff3":
-			if err := leds.Off(3); err != nil {
-				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 3: %v", err))
-			} else {
-				if err := statusLights.SetStatusLED(3, false); err != nil {
-					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
-				}
-				uifunctions.AppendStatus(status, "LED 3 turned off.")
-			}
 		// case "#":
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
 		// 	uifunctions.AppendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))
 		default:
-			terminalDevice.QueueLine(inputLine)
+			switch {
+			case strings.HasPrefix(command, "!!ledon"):
+				ledNumber, err := parseLEDNumber(command, "!!ledon")
+				if err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Invalid LED command: %v", err))
+					break
+				}
+				if err := leds.On(ledNumber); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED %d: %v", ledNumber, err))
+					break
+				}
+				if err := statusLights.SetStatusLED(ledNumber, true); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+					break
+				}
+				uifunctions.AppendStatus(status, fmt.Sprintf("LED %d turned on.", ledNumber))
+			case strings.HasPrefix(command, "!!ledoff"):
+				ledNumber, err := parseLEDNumber(command, "!!ledoff")
+				if err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Invalid LED command: %v", err))
+					break
+				}
+				if err := leds.Off(ledNumber); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED %d: %v", ledNumber, err))
+					break
+				}
+				if err := statusLights.SetStatusLED(ledNumber, false); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+					break
+				}
+				uifunctions.AppendStatus(status, fmt.Sprintf("LED %d turned off.", ledNumber))
+			default:
+				terminalDevice.QueueLine(inputLine)
+			}
 		}
 	})
 
@@ -600,4 +615,19 @@ func main() {
 		Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func parseLEDNumber(command, prefix string) (int, error) {
+	numberText, found := strings.CutPrefix(command, prefix)
+	if !found {
+		return 0, fmt.Errorf("command must start with %q", prefix)
+	}
+	if numberText == "" {
+		return 0, fmt.Errorf("missing LED number")
+	}
+	number, err := strconv.Atoi(numberText)
+	if err != nil {
+		return 0, fmt.Errorf("invalid LED number %q: %w", numberText, err)
+	}
+	return number, nil
 }
