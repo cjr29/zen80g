@@ -546,8 +546,8 @@ func main() {
 	buttons.SetFocus(0)
 	buttons.SetBackgroundColor(gray)
 	buttons.SetBorder(true).SetTitle("Commands")
-	ledLights := uifunctions.NewLEDStatusLights()
-	ledLights.SetBackgroundColor(gray)
+	statusLights := uifunctions.NewLEDStatusLights()
+	statusLights.SetBackgroundColor(gray)
 
 	// Create tview grid layout for the main page. The grid has 4 rows and 3 columns.
 	// The first row is for the buttons form, the second row is for the LED status lights,
@@ -574,7 +574,7 @@ func main() {
 		SetColumns(75, 32, -4).
 		SetBorders(true).
 		AddItem(buttons, 0, 0, 1, 3, 0, 0, true).
-		AddItem(ledLights, 1, 0, 1, 3, 0, 0, false).
+		AddItem(statusLights, 1, 0, 1, 3, 0, 0, false).
 		AddItem(contentGrid, 2, 0, 1, 3, 0, 0, false).
 		AddItem(terminalPane, 3, 0, 1, 3, 0, 0, true)
 

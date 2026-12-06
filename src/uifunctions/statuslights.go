@@ -38,7 +38,7 @@ func NewLEDStatusLights() *LEDStatusLights {
 }
 
 // SetLED sets one light by index, from left to right.
-func (l *LEDStatusLights) SetLED(index int, on bool) error {
+func (l *LEDStatusLights) SetStatusLED(index int, on bool) error {
 	if index < 0 || index >= LEDCount {
 		return fmt.Errorf("LED index %d is out of range; expected 0 to %d", index, LEDCount-1)
 	}
@@ -56,8 +56,8 @@ func (l *LEDStatusLights) SetLED(index int, on bool) error {
 	return nil
 }
 
-// SetState sets all lights from a bitmask, with bit 0 mapped to the leftmost light.
-func (l *LEDStatusLights) SetState(state uint8) {
+// SetStatusState sets all lights from a bitmask, with bit 0 mapped to the leftmost light.
+func (l *LEDStatusLights) SetStatusState(state uint8) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -65,13 +65,18 @@ func (l *LEDStatusLights) SetState(state uint8) {
 	l.renderLocked()
 }
 
-// Clear turns off all eight indicators.
-func (l *LEDStatusLights) Clear() {
-	l.SetState(0)
+// ClearStatus turns off all eight indicators.
+func (l *LEDStatusLights) ClearStatus() {
+	l.SetStatusState(0)
 }
 
-// State returns the current indicator bitmask.
-func (l *LEDStatusLights) State() uint8 {
+// SetStatus turns on all eight indicators.
+func (l *LEDStatusLights) SetStatus() {
+	l.SetStatusState(0)
+}
+
+// GetState returns the current indicator bitmask.
+func (l *LEDStatusLights) GetState() uint8 {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return l.state

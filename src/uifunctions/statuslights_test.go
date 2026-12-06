@@ -11,25 +11,25 @@ func TestLEDStatusLightsCanSetAndClearBits(t *testing.T) {
 		t.Fatalf("initial light count = %d, want %d", got, LEDCount)
 	}
 
-	if err := lights.SetLED(0, true); err != nil {
+	if err := lights.SetStatusLED(0, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := lights.SetLED(7, true); err != nil {
+	if err := lights.SetStatusLED(7, true); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lights.State(), uint8(0x81); got != want {
+	if got, want := lights.GetState(), uint8(0x81); got != want {
 		t.Fatalf("state after setting end lights = %#02x, want %#02x", got, want)
 	}
 
-	if err := lights.SetLED(0, false); err != nil {
+	if err := lights.SetStatusLED(0, false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lights.State(), uint8(0x80); got != want {
+	if got, want := lights.GetState(), uint8(0x80); got != want {
 		t.Fatalf("state after clearing first light = %#02x, want %#02x", got, want)
 	}
 
 	lights.Clear()
-	if got := lights.State(); got != 0 {
+	if got := lights.GetState(); got != 0 {
 		t.Fatalf("state after Clear() = %#02x, want 00", got)
 	}
 }
@@ -37,11 +37,11 @@ func TestLEDStatusLightsCanSetAndClearBits(t *testing.T) {
 func TestLEDStatusLightsRejectsInvalidIndex(t *testing.T) {
 	lights := NewLEDStatusLights()
 	for _, index := range []int{-1, LEDCount} {
-		if err := lights.SetLED(index, true); err == nil {
+		if err := lights.SetStatusLED(index, true); err == nil {
 			t.Errorf("SetLED(%d, true) returned nil error", index)
 		}
 	}
-	if got := lights.State(); got != 0 {
+	if got := lights.GetState(); got != 0 {
 		t.Fatalf("state after invalid LED indexes = %#02x, want 00", got)
 	}
 }
