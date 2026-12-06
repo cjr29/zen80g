@@ -33,6 +33,7 @@ const (
 // Simulator variables
 var leds *devices.LEDBlock
 var switches *devices.SwitchBlock
+var statusLights *uifunctions.LEDStatusLights
 
 // CPU variables
 var buttons *tview.Form
@@ -199,12 +200,14 @@ func main() {
 			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
 			case "!!led3on":
 			if err := leds.On(3); err != nil {
+				statusLights.SetStatusLED(3, true)
 				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 3: %v", err))
 			} else {
 				uifunctions.AppendStatus(status, "LED 3 turned on.")
 			}
 		case "!!led3off":
 			if err := leds.Off(3); err != nil {
+				statusLights.SetStatusLED(3, false)
 				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 3: %v", err))
 			} else {
 				uifunctions.AppendStatus(status, "LED 3 turned off.")
@@ -546,7 +549,7 @@ func main() {
 	buttons.SetFocus(0)
 	buttons.SetBackgroundColor(gray)
 	buttons.SetBorder(true).SetTitle("Commands")
-	statusLights := uifunctions.NewLEDStatusLights()
+	statusLights = uifunctions.NewLEDStatusLights()
 	statusLights.SetBackgroundColor(gray)
 
 	// Create tview grid layout for the main page. The grid has 4 rows and 3 columns.
