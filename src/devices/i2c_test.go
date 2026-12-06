@@ -70,6 +70,22 @@ func TestLEDBlockWritesActiveLowBits(t *testing.T) {
 	}
 }
 
+func TestLEDBlockGetStateReadsActiveLowOutputs(t *testing.T) {
+	bus := &fakeI2CBus{readByte: 0xf6}
+	block := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
+
+	got, err := block.GetState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := uint8(0x09); got != want {
+		t.Fatalf("GetState() = %#02x, want %#02x", got, want)
+	}
+	if block.state != bus.readByte {
+		t.Fatalf("cached output state = %#02x, want %#02x", block.state, bus.readByte)
+	}
+}
+
 func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	bus := &fakeI2CBus{}
 	led := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
@@ -85,6 +101,9 @@ func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	bus.err = errors.New("bus failure")
 	if err := led.OnAll(); err == nil {
 		t.Fatal("onAll returned nil error on bus failure")
+	}
+	if _, err := led.GetState(); err == nil {
+		t.Fatal("GetState returned nil error on bus failure")
 	}
 	if _, err := switches.getState(0); err == nil {
 		t.Fatal("getState returned nil error on bus failure")

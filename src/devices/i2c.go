@@ -32,8 +32,7 @@ var (
 	switches *SwitchBlock
 )
 
-// ConfigureI2C initializes the periph host, opens the configured bus, and
-// turns off all LEDs before making the devices available.
+// ConfigureI2C initializes the periph host and opens the configured bus.
 func ConfigureI2C() error {
 	if _, err := host.Init(); err != nil {
 		return fmt.Errorf("initialize periph host: %w", err)
@@ -47,12 +46,6 @@ func ConfigureI2C() error {
 	newLEDs := &LEDBlock{
 		device: &i2c.Dev{Addr: LEDBlockAddress, Bus: newBus},
 		state:  0xff,
-	}
-	if err := newLEDs.OffAll(); err != nil {
-		if closeErr := newBus.Close(); closeErr != nil {
-			return fmt.Errorf("initialize LED block: %w (also failed to close I2C bus: %v)", err, closeErr)
-		}
-		return fmt.Errorf("initialize LED block: %w", err)
 	}
 
 	if bus != nil {
@@ -103,6 +96,19 @@ func (l *LEDBlock) Off(ledNumber int) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.writeStateLocked(l.state | (1 << ledNumber))
+}
+
+// GetState reads the output pins and returns a bitmap where 1 means the LED is on.
+func (l *LEDBlock) GetState() (uint8, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	var rawState [1]byte
+	if err := l.device.Tx(nil, rawState[:]); err != nil {
+		return 0, fmt.Errorf("read LED state: %w", err)
+	}
+	l.state = rawState[0]
+	return ^rawState[0], nil
 }
 
 func (l *LEDBlock) writeState(state byte) error {

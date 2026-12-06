@@ -48,19 +48,17 @@ func main() {
 		logger.Info("Starting z80g")
 	}
 
+	var initialLEDState uint8
 	if runtime.GOOS != "darwin" {
 		// Configure the I2C bus and devices.
 		if err := devices.ConfigureI2C(); err != nil {
 			log.Fatalf("Failed to initialize I2C devices: %v", err)
 		}
-
-		/****************************************************************/
-		/***********      TESTING                ************************/
-		/****************************************************************/
-		// Test the LED block by turning on all LEDs, then turning them off one by one.
 		leds = devices.GetLEDBlock()
-		if err := leds.OnAll(); err != nil {
-			log.Fatalf("Failed to turn on all LEDs: %v", err)
+		var err error
+		initialLEDState, err = leds.GetState()
+		if err != nil {
+			log.Fatalf("Failed to read LED state: %v", err)
 		}
 	}
 
@@ -554,6 +552,7 @@ func main() {
 	buttons.SetBackgroundColor(gray)
 	buttons.SetBorder(true).SetTitle("Commands")
 	statusLights = uifunctions.NewLEDStatusLights()
+	statusLights.SetStatusState(initialLEDState)
 	statusLights.SetBackgroundColor(gray)
 
 	// Create tview grid layout for the main page. The grid has 4 rows and 3 columns.
