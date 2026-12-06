@@ -30,6 +30,11 @@ const (
 	pauseButtonIndex = 2
 )
 
+// Simulator variables
+var leds *devices.LEDBlock
+var switches *devices.SwitchBlock
+
+// CPU variables
 var buttons *tview.Form
 var running atomic.Bool
 var pcAddressInput *tview.InputField
@@ -52,7 +57,7 @@ func main() {
 		/***********      TESTING                ************************/
 		/****************************************************************/
 		// Test the LED block by turning on all LEDs, then turning them off one by one.
-		leds := devices.GetLEDBlock()
+		leds = devices.GetLEDBlock()
 		if err := leds.OnAll(); err != nil {
 			log.Fatalf("Failed to turn on all LEDs: %v", err)
 		}
@@ -191,7 +196,19 @@ func main() {
 		case "!!int":
 			// Trigger the terminal's interrupt handler
 			//cpu.INT = true
-			uifunctions.AppendStatus(status, fmt.Sprintf("Triggering interrupt at vector %02X.", vector))
+			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
+			case "!!led3on":
+			if err := leds.On(4); err != nil {
+				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 4: %v", err))
+			} else {
+				uifunctions.AppendStatus(status, "LED 4 turned on.")
+			}
+		case "!!led3off":
+			if err := leds.Off(4); err != nil {
+				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 4: %v", err))
+			} else {
+				uifunctions.AppendStatus(status, "LED 4 turned off.")
+			}
 		// case "#":
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
 		// 	uifunctions.AppendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))

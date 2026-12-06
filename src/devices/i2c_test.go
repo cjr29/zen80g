@@ -35,7 +35,7 @@ func (b *fakeI2CBus) Tx(address uint16, write, read []byte) error {
 
 func TestLEDBlockWritesActiveLowBits(t *testing.T) {
 	bus := &fakeI2CBus{}
-	block := &ledBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
+	block := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
 
 	if err := block.On(0); err != nil {
 		t.Fatal(err)
@@ -72,8 +72,8 @@ func TestLEDBlockWritesActiveLowBits(t *testing.T) {
 
 func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	bus := &fakeI2CBus{}
-	led := &ledBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
-	switches := &switchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
+	led := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
+	switches := &SwitchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
 
 	if err := led.On(8); err == nil {
 		t.Fatal("on(8) returned nil error")
@@ -93,7 +93,7 @@ func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 
 func TestSwitchBlockGetStateUsesActiveLowInputs(t *testing.T) {
 	bus := &fakeI2CBus{readByte: 0b11111101}
-	block := &switchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
+	block := &SwitchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
 
 	if active, err := block.getState(1); err != nil || !active {
 		t.Fatalf("getState(1) = %t, %v; want true, nil", active, err)

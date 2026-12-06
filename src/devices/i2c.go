@@ -16,20 +16,20 @@ const (
 	blockSize          = 8
 )
 
-type ledBlock struct {
+type LEDBlock struct {
 	device *i2c.Dev
 	mu     sync.Mutex
 	state  byte
 }
 
-type switchBlock struct {
+type SwitchBlock struct {
 	device *i2c.Dev
 }
 
 var (
 	bus      i2c.BusCloser
-	leds     *ledBlock
-	switches *switchBlock
+	leds     *LEDBlock
+	switches *SwitchBlock
 )
 
 // ConfigureI2C initializes the periph host, opens the configured bus, and
@@ -44,7 +44,7 @@ func ConfigureI2C() error {
 		return fmt.Errorf("open I2C bus %q: %w", I2cDriver, err)
 	}
 
-	newLEDs := &ledBlock{
+	newLEDs := &LEDBlock{
 		device: &i2c.Dev{Addr: LEDBlockAddress, Bus: newBus},
 		state:  0xff,
 	}
@@ -66,24 +66,24 @@ func ConfigureI2C() error {
 
 	bus = newBus
 	leds = newLEDs
-	switches = &switchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: newBus}}
+	switches = &SwitchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: newBus}}
 	return nil
 }
 
 /********** Exported functions to access the LED and switch blocks **********/
-func GetLEDBlock() *ledBlock {
+func GetLEDBlock() *LEDBlock {
 	return leds
 }
 
-func GetSwitchBlock() *switchBlock {
+func GetSwitchBlock() *SwitchBlock {
 	return switches
 }
 
-func (l *ledBlock) OnAll() error {
+func (l *LEDBlock) OnAll() error {
 	return l.writeState(0x00)
 }
 
-func (l *ledBlock) On(ledNumber int) error {
+func (l *LEDBlock) On(ledNumber int) error {
 	if err := validateBlockNumber(ledNumber); err != nil {
 		return fmt.Errorf("LED: %w", err)
 	}
@@ -92,11 +92,11 @@ func (l *ledBlock) On(ledNumber int) error {
 	return l.writeStateLocked(l.state &^ (1 << ledNumber))
 }
 
-func (l *ledBlock) OffAll() error {
+func (l *LEDBlock) OffAll() error {
 	return l.writeState(0xff)
 }
 
-func (l *ledBlock) Off(ledNumber int) error {
+func (l *LEDBlock) Off(ledNumber int) error {
 	if err := validateBlockNumber(ledNumber); err != nil {
 		return fmt.Errorf("LED: %w", err)
 	}
@@ -105,13 +105,13 @@ func (l *ledBlock) Off(ledNumber int) error {
 	return l.writeStateLocked(l.state | (1 << ledNumber))
 }
 
-func (l *ledBlock) writeState(state byte) error {
+func (l *LEDBlock) writeState(state byte) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.writeStateLocked(state)
 }
 
-func (l *ledBlock) writeStateLocked(state byte) error {
+func (l *LEDBlock) writeStateLocked(state byte) error {
 	if err := l.device.Tx([]byte{state}, nil); err != nil {
 		return fmt.Errorf("write LED state: %w", err)
 	}
@@ -119,7 +119,7 @@ func (l *ledBlock) writeStateLocked(state byte) error {
 	return nil
 }
 
-func (s *switchBlock) getState(switchNumber int) (bool, error) {
+func (s *SwitchBlock) getState(switchNumber int) (bool, error) {
 	if err := validateBlockNumber(switchNumber); err != nil {
 		return false, fmt.Errorf("switch: %w", err)
 	}
