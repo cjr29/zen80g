@@ -198,16 +198,16 @@ func main() {
 			//cpu.INT = true
 			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
 			case "!!led3on":
-			if err := leds.On(4); err != nil {
-				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 4: %v", err))
+			if err := leds.On(3); err != nil {
+				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 3: %v", err))
 			} else {
-				uifunctions.AppendStatus(status, "LED 4 turned on.")
+				uifunctions.AppendStatus(status, "LED 3 turned on.")
 			}
 		case "!!led3off":
-			if err := leds.Off(4); err != nil {
-				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 4: %v", err))
+			if err := leds.Off(3); err != nil {
+				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 3: %v", err))
 			} else {
-				uifunctions.AppendStatus(status, "LED 4 turned off.")
+				uifunctions.AppendStatus(status, "LED 3 turned off.")
 			}
 		// case "#":
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
