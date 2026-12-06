@@ -198,18 +198,22 @@ func main() {
 			// Trigger the terminal's interrupt handler
 			//cpu.INT = true
 			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
-			case "!!led3on":
+		case "!!led3on":
 			if err := leds.On(3); err != nil {
-				statusLights.SetStatusLED(3, true)
 				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn on LED 3: %v", err))
 			} else {
+				if err := statusLights.SetStatusLED(3, true); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+				}
 				uifunctions.AppendStatus(status, "LED 3 turned on.")
 			}
 		case "!!led3off":
 			if err := leds.Off(3); err != nil {
-				statusLights.SetStatusLED(3, false)
 				uifunctions.AppendStatus(status, fmt.Sprintf("Failed to turn off LED 3: %v", err))
 			} else {
+				if err := statusLights.SetStatusLED(3, false); err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+				}
 				uifunctions.AppendStatus(status, "LED 3 turned off.")
 			}
 		// case "#":

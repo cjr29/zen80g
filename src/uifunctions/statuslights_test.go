@@ -41,11 +41,28 @@ func TestLEDStatusLightsRenderBitZeroOnRight(t *testing.T) {
 	}
 
 	rendered := lights.GetText(false)
-	if !strings.HasPrefix(rendered, "7:[#500000]●[-]") {
+	if !strings.HasPrefix(rendered, "7:[red]●[-]") {
 		t.Errorf("leftmost indicator is wrong: %q", rendered)
 	}
-	if !strings.HasSuffix(rendered, "0:[red]●[-]") {
+	if !strings.HasSuffix(rendered, "0:[green]●[-]") {
 		t.Errorf("rightmost indicator is wrong: %q", rendered)
+	}
+}
+
+func TestLEDStatusLightsRenderOnGreenAndOffRed(t *testing.T) {
+	lights := NewLEDStatusLights()
+	if err := lights.SetStatusLED(3, true); err != nil {
+		t.Fatal(err)
+	}
+	if rendered := lights.GetText(false); !strings.Contains(rendered, "3:[green]●[-]") {
+		t.Fatalf("on indicator is not green: %q", rendered)
+	}
+
+	if err := lights.SetStatusLED(3, false); err != nil {
+		t.Fatal(err)
+	}
+	if rendered := lights.GetText(false); !strings.Contains(rendered, "3:[red]●[-]") {
+		t.Fatalf("off indicator is not red: %q", rendered)
 	}
 }
 

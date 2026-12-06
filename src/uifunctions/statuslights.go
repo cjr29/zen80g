@@ -1,7 +1,7 @@
 package uifunctions
 
 /*
-	statuslights.go implements a Z80 status lights display that renders eight independently controllable red indicators.
+	statuslights.go implements a Z80 status lights display that renders eight independently controllable indicators.
 	It provides methods to set the state of each light by index or by bitmask, and to clear all lights.
 	The LEDStatusLights struct uses a tview.TextView to render the lights in a terminal UI.
 */
@@ -18,7 +18,7 @@ import (
 // LEDCount is the number of indicators rendered by LEDStatusLights.
 const LEDCount = 8
 
-// LEDStatusLights renders eight independently controllable red indicators.
+// LEDStatusLights renders eight independently controllable red/green indicators.
 type LEDStatusLights struct {
 	*tview.TextView
 	mu    sync.RWMutex
@@ -90,9 +90,9 @@ func (l *LEDStatusLights) renderLocked() {
 		}
 		text.WriteString(strconv.Itoa(index))
 		if l.state&(1<<index) != 0 {
-			text.WriteString(":[red]●[-]")
+			text.WriteString(":[green]●[-]")
 		} else {
-			text.WriteString(":[#500000]●[-]")
+			text.WriteString(":[red]●[-]")
 		}
 	}
 	l.TextView.SetText(text.String())
