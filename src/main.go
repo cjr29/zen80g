@@ -57,6 +57,7 @@ func main() {
 			log.Fatalf("Failed to turn on all LEDs: %v", err)
 		}
 	}
+	
 	// for i := 0; i < 8; i++ {
 	// 	if err := devices.SetLED(i, true); err != nil {
 	// 		log.Fatalf("Failed to turn on LED %d: %v", i, err)

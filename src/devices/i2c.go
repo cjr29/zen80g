@@ -46,7 +46,7 @@ func ConfigureI2C() error {
 	}
 
 	newLEDs := &ledBlock{
-		device: &i2c.Dev{Addr: LEDBlockAddress, Bus: newBus},
+		device: &i2c.Dev{Addr: 0x20, Bus: newBus},
 		state:  0xff,
 	}
 	if err := newLEDs.OffAll(); err != nil {
