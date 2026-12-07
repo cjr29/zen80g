@@ -1,4 +1,4 @@
-package main
+package uifunctions
 
 import (
 	"strings"
@@ -24,7 +24,7 @@ func TestResetClearsStackDumpAndScrollPosition(t *testing.T) {
 	status := tview.NewTextView()
 	pcAddressInput := tview.NewInputField()
 
-	resetCPU(cpu, nil, status, processorMemory, mem, stack, registers, 0, 0xFFFF, pcAddressInput)
+	ResetCPU(cpu, nil, status, processorMemory, mem, stack, registers, 0, 0xFFFF, pcAddressInput)
 
 	if got, want := stack.GetText(true), "SP: ffff, [stack start: ffff]"; got != want {
 		t.Fatalf("stack dump after reset = %q, want %q", got, want)

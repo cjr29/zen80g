@@ -1,4 +1,4 @@
-package main
+package uifunctions
 
 /*		memorydump.go provides a function to dump the contents of memory in a human-readable format.
 		The memorydump function takes an io.Writer, a memory.RAM instance, a starting address, and a length,

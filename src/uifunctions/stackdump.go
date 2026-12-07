@@ -1,9 +1,9 @@
-package main
+package uifunctions
 
 /*		stackdump.go provides a function to dump the contents of the Z80 CPU stack in a human-readable format.
-		The dumpstack function takes an io.Writer, a memory.RAM instance, the current stack pointer, 
+		The dumpstack function takes an io.Writer, a memory.RAM instance, the current stack pointer,
 		the starting address of the stack, and the number of rows to display.
-		It writes the stack contents in hexadecimal representation to the provided writer, 
+		It writes the stack contents in hexadecimal representation to the provided writer,
 		highlighting the current stack pointer.
 */
 

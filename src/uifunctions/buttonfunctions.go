@@ -1,10 +1,10 @@
-package main
+package uifunctions
 
 /*
-		buttonfunctions.go contains the functions that are called when the user presses 
-		the buttons in the terminal-based user interface.
-		These functions handle stepping through instructions, running the CPU, resetting 
-		the CPU, and updating the display of memory, stack, and registers.
+	buttonfunctions.go contains the functions that are called when the user presses
+	the buttons in the terminal-based user interface.
+	These functions handle stepping through instructions, running the CPU, resetting
+	the CPU, and updating the display of memory, stack, and registers.
 */
 
 import (
@@ -18,9 +18,17 @@ import (
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
+
+	"github.com/cjr29/zen80g/src/devices"
 )
 
-func stepCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutputWriter,
+const (
+	stepButtonIndex  = 0
+	pauseButtonIndex = 2
+	exitButtonIndex  = 4
+)
+
+func StepCPU(cpu *z80.Z80, controller *devices.InterruptController, output *TerminalOutputWriter,
 	app *tview.Application,
 	status *tview.TextView,
 	processorMemory *tview.TextView, mem *memory.RAM,
@@ -28,23 +36,22 @@ func stepCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutp
 	registers *tview.TextView, displayAddress, stackStartAddress uint16,
 	pcAddressInput *tview.InputField) {
 
-	terminalInterruptActive := false
-	updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+	updateInterruptLine(cpu, controller)
 	cycles := cpu.Step()
-	updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+	updateInterruptLine(cpu, controller)
 	if output.TakeScrollRequest() {
 		status.ScrollToEnd()
 	}
-	updatePCAddressInput(pcAddressInput, cpu.PC)
+	UpdatePCAddressInput(pcAddressInput, cpu.PC)
 	processorMemory.Clear()
 	registers.Clear()
-	appendStatus(status, fmt.Sprintf("Single Step, cycles: %d", cycles))
-	refreshMemoryDump(processorMemory, mem)
-	refreshStackDump(stack, mem, cpu, stackStartAddress)
-	registerdump(registers, cpu)
+	AppendStatus(status, fmt.Sprintf("Single Step, cycles: %d", cycles))
+	RefreshMemoryDump(processorMemory, mem)
+	RefreshStackDump(stack, mem, cpu, stackStartAddress)
+	RegisterDump(registers, cpu)
 }
 
-func runCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutputWriter, app *tview.Application, status *tview.TextView,
+func RunCPU(cpu *z80.Z80, controller *devices.InterruptController, output *TerminalOutputWriter, app *tview.Application, status *tview.TextView,
 	processorMemory *tview.TextView, mem *memory.RAM,
 	stack *tview.TextView,
 	registers *tview.TextView, displayAddress, stackStartAddress uint16,
@@ -52,9 +59,8 @@ func runCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutpu
 
 	// cycles := 0
 	lastRefresh := time.Now()
-	terminalInterruptActive := false
 	for running.Load() {
-		updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+		updateInterruptLine(cpu, controller)
 		if cpu.Halted && !cpu.INT {
 			time.Sleep(10 * time.Millisecond)
 			continue
@@ -66,7 +72,7 @@ func runCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutpu
 				status.ScrollToEnd()
 			})
 		}
-		updateTerminalInterrupt(cpu, controller, &terminalInterruptActive)
+		updateInterruptLine(cpu, controller)
 		if time.Since(lastRefresh) >= 100*time.Millisecond {
 			app.QueueUpdateDraw(func() {
 				if !running.Load() {
@@ -77,10 +83,10 @@ func runCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutpu
 				processorMemory.Clear()
 				stack.Clear()
 				registers.Clear()
-				registerdump(registers, cpu)
-				updatePCAddressInput(pcAddressInput, cpu.PC)
-				refreshMemoryDump(processorMemory, mem)
-				refreshStackDump(stack, mem, cpu, stackStartAddress)
+				RegisterDump(registers, cpu)
+				UpdatePCAddressInput(pcAddressInput, cpu.PC)
+				RefreshMemoryDump(processorMemory, mem)
+				RefreshStackDump(stack, mem, cpu, stackStartAddress)
 			})
 			lastRefresh = time.Now()
 		}
@@ -90,39 +96,37 @@ func runCPU(cpu *z80.Z80, controller *interruptController, output *terminalOutpu
 	app.QueueUpdateDraw(func() {
 		processorMemory.Clear()
 		registers.Clear()
-		updatePCAddressInput(pcAddressInput, cpu.PC)
+		UpdatePCAddressInput(pcAddressInput, cpu.PC)
 		if paused {
-			appendStatus(status, fmt.Sprintf("Paused at PC %04X.", cpu.PC))
+			AppendStatus(status, fmt.Sprintf("Paused at PC %04X.", cpu.PC))
 		} else {
-			appendStatus(status, fmt.Sprintf("Halted, PC: %04X", cpu.PC))
+			AppendStatus(status, fmt.Sprintf("Halted, PC: %04X", cpu.PC))
 		}
-		refreshMemoryDump(processorMemory, mem)
-		refreshStackDump(stack, mem, cpu, stackStartAddress)
-		registerdump(registers, cpu)
-		setRunControlsEnabled(buttons, true)
+		RefreshMemoryDump(processorMemory, mem)
+		RefreshStackDump(stack, mem, cpu, stackStartAddress)
+		RegisterDump(registers, cpu)
+		SetRunControlsEnabled(buttons, true)
 		running.Store(false)
 		app.SetFocus(buttons.GetButton(stepButtonIndex))
 	})
 }
 
-func updateTerminalInterrupt(cpu *z80.Z80, controller *interruptController, active *bool) {
-	if controller.HasTerminalInput() {
-		*active = true
-		cpu.INT = true
-	} else if *active {
-		cpu.INT = false
-		*active = false
-	}
+func updateInterruptLine(cpu *z80.Z80, controller *devices.InterruptController) {
+	cpu.INT = controller.HasPendingInterrupt()
 }
 
-type terminalOutputWriter struct {
+type TerminalOutputWriter struct {
 	status                    *tview.TextView
 	mu                        sync.Mutex
 	previousWasCarriageReturn bool
 	scrollPending             atomic.Bool
 }
 
-func (w *terminalOutputWriter) WriteCharacter(character uint8) {
+func NewTerminalOutputWriter(status *tview.TextView) *TerminalOutputWriter {
+	return &TerminalOutputWriter{status: status}
+}
+
+func (w *TerminalOutputWriter) WriteCharacter(character uint8) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -140,7 +144,7 @@ func (w *terminalOutputWriter) WriteCharacter(character uint8) {
 	w.scrollPending.Store(true)
 }
 
-func (w *terminalOutputWriter) WriteInputLine(line string) {
+func (w *TerminalOutputWriter) WriteInputLine(line string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -154,11 +158,11 @@ func (w *terminalOutputWriter) WriteInputLine(line string) {
 	w.scrollPending.Store(true)
 }
 
-func (w *terminalOutputWriter) TakeScrollRequest() bool {
+func (w *TerminalOutputWriter) TakeScrollRequest() bool {
 	return w.scrollPending.Swap(false)
 }
 
-func resetCPU(cpu *z80.Z80, app *tview.Application, status *tview.TextView,
+func ResetCPU(cpu *z80.Z80, app *tview.Application, status *tview.TextView,
 	processorMemory *tview.TextView, mem *memory.RAM, stack *tview.TextView,
 	registers *tview.TextView, displayAddress, stackStartAddress uint16,
 	pcAddressInput *tview.InputField) {
@@ -177,31 +181,31 @@ func resetCPU(cpu *z80.Z80, app *tview.Application, status *tview.TextView,
 	cpu.WZ = 0
 	cpu.SP = stackStartAddress
 	cpu.PC = 0
-	updatePCAddressInput(pcAddressInput, cpu.PC)
+	UpdatePCAddressInput(pcAddressInput, cpu.PC)
 	cpu.NMI = false
 	cpu.INT = false
 	registers.Clear()
 	processorMemory.Clear()
-	refreshMemoryDump(processorMemory, mem)
-	refreshStackDump(stack, mem, cpu, stackStartAddress)
+	RefreshMemoryDump(processorMemory, mem)
+	RefreshStackDump(stack, mem, cpu, stackStartAddress)
 	stack.ScrollToBeginning()
-	registerdump(registers, cpu)
-	appendStatus(status, "CPU reset; memory cleared.")
+	RegisterDump(registers, cpu)
+	AppendStatus(status, "CPU reset; memory cleared.")
 }
 
-func appendStatus(status *tview.TextView, message string) {
+func AppendStatus(status *tview.TextView, message string) {
 	fmt.Fprintln(status, message)
 	status.ScrollToEnd()
 }
 
-func refreshMemoryDump(view *tview.TextView, mem *memory.RAM) {
+func RefreshMemoryDump(view *tview.TextView, mem *memory.RAM) {
 	scrollRow, scrollColumn := view.GetScrollOffset()
 	view.Clear()
 	memorydump(view, mem, 0, 1<<16)
 	view.ScrollTo(scrollRow, scrollColumn)
 }
 
-func refreshStackDump(view *tview.TextView, mem *memory.RAM, cpu *z80.Z80, stackStartAddress uint16) {
+func RefreshStackDump(view *tview.TextView, mem *memory.RAM, cpu *z80.Z80, stackStartAddress uint16) {
 	scrollRow, scrollColumn := view.GetScrollOffset()
 	view.Clear()
 	rowCount := 0
@@ -212,7 +216,7 @@ func refreshStackDump(view *tview.TextView, mem *memory.RAM, cpu *z80.Z80, stack
 	view.ScrollTo(scrollRow, scrollColumn)
 }
 
-func isHexAddressInput(text string) bool {
+func IsHexAddressInput(text string) bool {
 	if len(text) > 4 {
 		return false
 	}
@@ -226,7 +230,7 @@ func isHexAddressInput(text string) bool {
 	return true
 }
 
-func setRunControlsEnabled(buttons *tview.Form, enabled bool) {
+func SetRunControlsEnabled(buttons *tview.Form, enabled bool) {
 	for i := 0; i < buttons.GetButtonCount(); i++ {
 		switch i {
 		case pauseButtonIndex:
@@ -240,12 +244,12 @@ func setRunControlsEnabled(buttons *tview.Form, enabled bool) {
 
 }
 
-func updatePCAddressInput(input *tview.InputField, pc uint16) {
+func UpdatePCAddressInput(input *tview.InputField, pc uint16) {
 	input.SetLabel(fmt.Sprintf("PC %04X: ", pc))
 	input.SetPlaceholder(fmt.Sprintf("%04X", pc))
 }
 
-func loadProgramFromFile(path string) ([]uint8, error) {
+func LoadProgramFromFile(path string) ([]uint8, error) {
 	program, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read program %q: %w", path, err)
