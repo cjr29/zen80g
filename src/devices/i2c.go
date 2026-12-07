@@ -130,11 +130,7 @@ func (l *LEDBlock) GetState() (uint8, error) {
 	if err := l.device.Tx(nil, rawState[:]); err != nil {
 		return 0, fmt.Errorf("read LED state: %w", err)
 	}
-	changed := l.state != rawState[0]
 	l.state = rawState[0]
-	if changed && l.interrupt != nil {
-		l.interrupt.Request()
-	}
 	return ^rawState[0], nil
 }
 
@@ -148,11 +144,7 @@ func (l *LEDBlock) writeStateLocked(state byte) error {
 	if err := l.device.Tx([]byte{state}, nil); err != nil {
 		return fmt.Errorf("write LED state: %w", err)
 	}
-	changed := l.state != state
 	l.state = state
-	if changed && l.interrupt != nil {
-		l.interrupt.Request()
-	}
 	return nil
 }
 

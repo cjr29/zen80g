@@ -293,4 +293,4 @@ The registration and per-source vector APIs are in interruptcontroller.go; the U
 
 **Each device must still request and clear its own interrupt; the controller doesn’t infer interrupts from port reads.**
 
-The physical I2C LEDBlock is registered during CPU setup with vector `0x02`. A successful LED write requests an interrupt only when the output bitmap changes; `GetState` also requests one when it detects a changed bitmap. With the vector table at `0x0100`, set `I` to `0x01` and provide the handler address at table entry `0x0102` (vector `0x02`). The controller keeps a source pending until it is cleared. There is not yet a Z80-visible acknowledge port, so an assembly handler cannot clear the LED source directly; define that acknowledgement behavior when adding the handler.
+The physical I2C LEDBlock status is readable from port `0x02`, but LED state changes do not request interrupts.

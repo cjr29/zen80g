@@ -19,9 +19,10 @@ import (
 	allowing the simulator to handle interrupts from various devices in a prioritized manner.
 	It is passed to the CPU's interrupt controller to enable proper interrupt handling during execution.
 
-	There are four devices that can generate interrupts: the terminal/keyboard (z80 port 1),
+	Interrupt vectors are reserved for four device sources: the terminal/keyboard (z80 port 1),
 	the timer (z80 port 0), the LEDBlock (z80 port 2), and
 	the 8-switch panel input (z80 port 3).
+	LEDBlock status changes do not request an interrupt.
 
 	Interrupt priorities are determined by the order in which the devices are registered with the interrupt controller.
 	Interrupt priorities are in this order, with first priority on top:
