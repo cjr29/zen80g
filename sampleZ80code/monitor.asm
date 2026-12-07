@@ -155,7 +155,7 @@ READ_LINE:
         PUSH AF
         PUSH IX
         PUSH BC
-        LD IX, INBUFFER
+        LD   IX, INBUFFER
         LD   B,0
 
 read_char:
@@ -226,6 +226,8 @@ L_PRINT_LINE:
         LD A, (IX+0)
         CP EOS         ; End of string?
         JP Z, DONE_PRINT_LINE
+        CP NEWLINE
+        JP Z, DONE_PRINT_LINE
         OUT (TERMINAL_PORT), A
         INC IX
         JR L_PRINT_LINE         ; Loop
@@ -239,7 +241,6 @@ DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
 ;***
 ;******** Subroutine: PRINT_CHAR ***************************
 ;*** A: Input - character to output
-;*** IY: points to output buffer
 ;*** Writes to TERMINAL_OUT and ends line with NL char
 ;***********************************************************
 PRINT_CHAR:

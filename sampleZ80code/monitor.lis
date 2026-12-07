@@ -130,7 +130,7 @@ monitor.asm:
     68  020a  00                        NOP
     69                                  ; Get the status LED's state
     70                                  ; Print it to the terminal with a NL
-    71  020b  cd0003                    CALL CHK_STATUSLEDS
+    71  020b  cd0503                    CALL CHK_STATUSLEDS
     72  020e  00                        NOP
     73  020f  00                        NOP
     74  0210  3a0002                    LD A, (INPUTFLAG)
@@ -227,7 +227,7 @@ monitor.asm:
    155  0299  f5                        PUSH AF
    156  029a  dde5                      PUSH IX
    157  029c  c5                        PUSH BC
-   158  029d  dd214802                  LD IX, INBUFFER
+   158  029d  dd214802                  LD   IX, INBUFFER
    159  02a1  0600                      LD   B,0
    160                          
    161                          read_char:
@@ -297,106 +297,107 @@ monitor.asm:
    225                          L_PRINT_LINE:
    226  02e0  dd7e00                    LD A, (IX+0)
    227  02e3  fe00                      CP EOS         ; End of string?
-   228  02e5  caee02                    JP Z, DONE_PRINT_LINE
-   229  02e8  d301                      OUT (TERMINAL_PORT), A
-   230  02ea  dd23                      INC IX
-   231  02ec  18f2                      JR L_PRINT_LINE         ; Loop
-   232                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
-   233  02ee  3e0a                      LD A, NEWLINE
-   234  02f0  d301                      OUT (TERMINAL_PORT), A
-   235  02f2  dde1                      POP IX
-   236  02f4  f1                        POP AF
-   237  02f5  c9                        RET
-   238                          
-   239                          ;***
-   240                          ;******** Subroutine: PRINT_CHAR ***************************
-   241                          ;*** A: Input - character to output
-   242                          ;*** IY: points to output buffer
-   243                          ;*** Writes to TERMINAL_OUT and ends line with NL char
-   244                          ;***********************************************************
-   245                          PRINT_CHAR:
-   246  02f6  f5                        PUSH AF
-   247  02f7  d301                      OUT (TERMINAL_PORT), A
-   248                                  ; Finish by writing a NL to terminal
-   249  02f9  3e0a                      LD A, NEWLINE
-   250  02fb  d301                      OUT (TERMINAL_PORT), A
-   251  02fd  f1                        POP AF
-   252  02fe  c9                        RET
-   253                          
-   254                          ;***
-   255                          ;******** Subroutine: CHK_STATUSLEDS ***********************
-   256                          ;*** Registers preserved
-   257                          ;*** Checks if ny of the 8 status LEDs changed state.
-   258                          ;*** If so, print change message to terminal
-   259                          ;***********************************************************
-   260  02ff  00                LEDSSTATUS:     DB      0x00    ;reserve storage for status
-   261                          CHK_STATUSLEDS:
-   262  0300  f5                        PUSH AF
-   263  0301  e5                        PUSH HL
-   264  0302  dde5                      PUSH IX
-   265  0304  21ff02                    LD HL, LEDSSTATUS
-   266  0307  db02                      IN A, (STATUSLEDS_PORT)
-   267  0309  be                        CP (HL)
-   268  030a  2808                      JR Z, DONE_CHK_STATUSLEDS
-   269  030c  77                        LD (HL), A              ; save the new status
-   270                                  ; status changed, print msg
-   271  030d  dd211903                  LD IX, LED_STATUS_CHANGED_MSG
-   272  0311  cddd02                    CALL PRINT_LINE
-   273                          DONE_CHK_STATUSLEDS:
-   274  0314  dde1                      POP IX
-   275  0316  e1                        POP HL
-   276  0317  f1                        POP AF
-   277  0318  c9                        RET
-   278                          
+   228  02e5  caf302                    JP Z, DONE_PRINT_LINE
+   229  02e8  fe0a                      CP NEWLINE
+   230  02ea  caf302                    JP Z, DONE_PRINT_LINE
+   231  02ed  d301                      OUT (TERMINAL_PORT), A
+   232  02ef  dd23                      INC IX
+   233  02f1  18ed                      JR L_PRINT_LINE         ; Loop
+   234                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
+   235  02f3  3e0a                      LD A, NEWLINE
+   236  02f5  d301                      OUT (TERMINAL_PORT), A
+   237  02f7  dde1                      POP IX
+   238  02f9  f1                        POP AF
+   239  02fa  c9                        RET
+   240                          
+   241                          ;***
+   242                          ;******** Subroutine: PRINT_CHAR ***************************
+   243                          ;*** A: Input - character to output
+   244                          ;*** Writes to TERMINAL_OUT and ends line with NL char
+   245                          ;***********************************************************
+   246                          PRINT_CHAR:
+   247  02fb  f5                        PUSH AF
+   248  02fc  d301                      OUT (TERMINAL_PORT), A
+   249                                  ; Finish by writing a NL to terminal
+   250  02fe  3e0a                      LD A, NEWLINE
+   251  0300  d301                      OUT (TERMINAL_PORT), A
+   252  0302  f1                        POP AF
+   253  0303  c9                        RET
+   254                          
+   255                          ;***
+   256                          ;******** Subroutine: CHK_STATUSLEDS ***********************
+   257                          ;*** Registers preserved
+   258                          ;*** Checks if ny of the 8 status LEDs changed state.
+   259                          ;*** If so, print change message to terminal
+   260                          ;***********************************************************
+   261  0304  00                LEDSSTATUS:     DB      0x00    ;reserve storage for status
+   262                          CHK_STATUSLEDS:
+   263  0305  f5                        PUSH AF
+   264  0306  e5                        PUSH HL
+   265  0307  dde5                      PUSH IX
+   266  0309  210403                    LD HL, LEDSSTATUS
+   267  030c  db02                      IN A, (STATUSLEDS_PORT)
+   268  030e  be                        CP (HL)
+   269  030f  2808                      JR Z, DONE_CHK_STATUSLEDS
+   270  0311  77                        LD (HL), A              ; save the new status
+   271                                  ; status changed, print msg
+   272  0312  dd211e03                  LD IX, LED_STATUS_CHANGED_MSG
+   273  0316  cddd02                    CALL PRINT_LINE
+   274                          DONE_CHK_STATUSLEDS:
+   275  0319  dde1                      POP IX
+   276  031b  e1                        POP HL
+   277  031c  f1                        POP AF
+   278  031d  c9                        RET
    279                          
-   280                          ;***
-   281                          ;************* Subroutine: PUSH_INPUT **********************
-   282                          ;*** Pushes address on input queue
-   283                          ;*** IY = Address to be pushed
-   284                          ;***********************************************************
-   285                          
+   280                          
+   281                          ;***
+   282                          ;************* Subroutine: PUSH_INPUT **********************
+   283                          ;*** Pushes address on input queue
+   284                          ;*** IY = Address to be pushed
+   285                          ;***********************************************************
    286                          
-   287                          ;***
-   288                          ;************* Subroutine: POP_INPUT **********************
-   289                          ;*** Pops address off input queue
-   290                          ;*** IY = returned address
-   291                          ;***********************************************************
-   292                          
-   293                          ;***
-   294                          ;*********************** Messages **************************
-   295                          ;*** Each string terminated by NULL ************************
-   296                          ;***********************************************************
-   297  0319  537461747573204c  LED_STATUS_CHANGED_MSG: DB    "Status LEDs have changed.", 0
+   287                          
+   288                          ;***
+   289                          ;************* Subroutine: POP_INPUT **********************
+   290                          ;*** Pops address off input queue
+   291                          ;*** IY = returned address
+   292                          ;***********************************************************
+   293                          
+   294                          ;***
+   295                          ;*********************** Messages **************************
+   296                          ;*** Each string terminated by NULL ************************
+   297                          ;***********************************************************
+   298  031e  537461747573204c  LED_STATUS_CHANGED_MSG: DB    "Status LEDs have changed.", 0
               4544732068617665  
               206368616e676564  
               2e00              
-   298                          
    299                          
-   300                          ;***
-   301                          ;******** Input Queue ***************************
-   302                          ;*** Contains 2-byte pointers to the line in the Heap
-   303                          ;*** Queue grows low to high
-   304                          ;*** Subroutines manage pushing and popping
-   305                          ;*** addresses from the queue
-   306                          ;*** Limited to 10 lines (2-byte addresses)
-   307                          ;***********************************************************
-   308  0333  3603              IQPTR:          DW      INPUT_QUEUE     ; Initialized to poiint to input queue
-   309  0335  00                IQCNT:          DB      0               ; Count of items in queue
-   310  0336  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
+   300                          
+   301                          ;***
+   302                          ;******** Input Queue ***************************
+   303                          ;*** Contains 2-byte pointers to the line in the Heap
+   304                          ;*** Queue grows low to high
+   305                          ;*** Subroutines manage pushing and popping
+   306                          ;*** addresses from the queue
+   307                          ;*** Limited to 10 lines (2-byte addresses)
+   308                          ;***********************************************************
+   309  0338  3b03              IQPTR:          DW      INPUT_QUEUE     ; Initialized to poiint to input queue
+   310  033a  00                IQCNT:          DB      0               ; Count of items in queue
+   311  033b  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
               0000000000000000  
               00000000          
-   311                          
    312                          
    313                          
-   314                          ;***
-   315                          ;******** String Heap ***************************
-   316                          ;*** All strings are terminated by EOS
-   317                          ;*** Heap grows continuously
-   318                          ;*** Strings are all 80 chars + EOS
-   319                          ;*** Used for queuing input lines from terminal
-   320                          ;*** The heap is sized to 10 items max
-   321                          ;***********************************************************
-   322  034a  0000000000000000  STRING_HEAP: DEFS (INBUFFER_SIZE + 1) * IQSIZE
+   314                          
+   315                          ;***
+   316                          ;******** String Heap ***************************
+   317                          ;*** All strings are terminated by EOS
+   318                          ;*** Heap grows continuously
+   319                          ;*** Strings are all 80 chars + EOS
+   320                          ;*** Used for queuing input lines from terminal
+   321                          ;*** The heap is sized to 10 items max
+   322                          ;***********************************************************
+   323  034f  0000000000000000  STRING_HEAP: DEFS (INBUFFER_SIZE + 1) * IQSIZE
               0000000000000000  
               0000000000000000  
               0000000000000000  
@@ -498,4 +499,4 @@ monitor.asm:
               0000000000000000  
               0000000000000000  
               0000              
-   323                          
+   324                          
