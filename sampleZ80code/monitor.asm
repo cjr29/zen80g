@@ -219,7 +219,6 @@ PROCESS_LINE_DONE:
 PRINT_LINE:
         PUSH AF
         PUSH IX
-        LD IX, INBUFFER
 L_PRINT_LINE:
         LD A, (IX+0)
         CP EOS         ; End of string?
@@ -255,15 +254,16 @@ PRINT_CHAR:
 ;*** Checks if ny of the 8 status LEDs changed state.
 ;*** If so, print change message to terminal
 ;***********************************************************
-STATUSLEDS:     DB      0x00    ;reserve storage for status
+LEDSSTATUS:     DB      0x00    ;reserve storage for status
 CHK_STATUSLEDS:
         PUSH AF
         PUSH HL
         PUSH IX
-        IN A, (STATUSLEDS_PORT) ; get LED status
-        LD HL, STATUSLEDS
+        LD HL, LEDSSTATUS
+        IN A, (STATUSLEDS_PORT)
         CP (HL)
         JR Z, DONE_CHK_STATUSLEDS
+        LD (HL), A              ; save the new status
         ; status changed, print msg
         LD IX, LED_STATUS_CHANGED_MSG
         CALL PRINT_LINE
