@@ -1,8 +1,14 @@
 # zen80g
-zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator.
+zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator. 
+
+This is a fictional computer built around a Z80 processor with 64K bytes of memory, a timer on I/O port 0 tghat generates a Mode 2 interrupt every 100ms for use in a future multi-tasking monitor, a simple I/O terminal on I/O port 1, 8-LED status display on I/O port 2, and an 8-switch input array on I/O port 3.
+
+The simulator control program, zen80g, checks if it is running on a Mac. If so, it doesn't try to activate the i2c interface and hardware devices. Otherwise, it is assumed that the user has loaded the program on a Raspberry Pi and connected an i2c controller board with arrays of LED lights and SPST switches.
 
 # Release Notes
-The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
+v2.0.0 - New feature. Simulate I/O devices. Port(0) - Terminal, Port(1) - Timer, Port(2)- 8 LED controller. Port(3) - 8 SPST input. No interrupts. Support setting the LEDs ON/OFF and reading state of SPST switches.
+
+v1.0.0 - The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
 
 This is, after all, a hobby project!
 # Credits
@@ -22,6 +28,32 @@ Using a Z80 simulator is a nostalgic move by myself as I started my career in 19
 You may notice I'm using **Simulator** instead of **Emulator**. I'm old-school, and back in the day when we were building and testing electronic systems, companies like Texas Instruments and Hewlett Packard sold expensive systems that could be used as pin-for-pin electrical signal compatible replacements for the actual microprocessor chips. These systems were what we knew as **emulators**. There were available software tools written in FORTRAN, Algol, Lisp. etc. that could provide reasonable simulation of assembled and linked object code in a hosted environment to assist in debugging and testing before burning up a real microprocessor. These were called **Simulators**. The difference is ingrained in me, and I'm maintaining the distinction in my project.
 
 I'm doing this for fun and to contribute to the retro computing community. Feel free to borrow and change as you wish. Comments and suggestions are always welcome. Submit an Issue in GitHub. I'm always open to collaboration with others who enjoy retro microprocessors.
+
+# Operation
+zen80g represents an imaginary Z80-based computer with a keyboard, display, eight input switches, and eight status lights. It has 64k bytes of memory.
+
+The terminal input line at the bottom of the window has a ">" to indicate where to type. As the user presses Return, the line of text is queued to the simulator. It is parsed and one of three things can happen:
+1) If the input string begins with a double exclamation "!!", the remaining characters are treated as a Directive to the simulator.
+2) If the input string begins with a "#", the remaining characters are treated as a Command to the resident Z80 monitor preloaded in low memory.
+3) Any other characters input following by a Return are simply echoed to the scrolling display.
+
+## Directives (to simulator)
+The following directives are available to the user:
+| ---------------  |  ---------------------------------------- |
+| Directive | Description and Action |
+| !!Reset | Resets simulated CPU registers, memory, and ... |
+| !!Run | Starts Z80 execution at the current Program Counter (PC) |
+| !!Pause | Pauses Z80 execution after the current instruction |
+| !!Step | Causes Z80 to get next instruction and execute it |
+| !!Exit | Halts program and exits the Z80 simulator |
+
+## Commands (to Z80 monitor program)
+The following commands are available to the user to be passed to the Z80 monitor program:
+| ---------------  |  ---------------------------------------- |
+| Command | Command and Action |
+| #d mmmm | (d)ump to the display the 256 bytes beginning at mmmm |
+| #b mmmm | (b)reakpoint at the address mmmm |
+
 
 # Design
 Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address (i.e., bottom of stack) and updates the stack pointer (top of stack). The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Be sure to provide the full path, not a relative path.
@@ -47,8 +79,6 @@ Z80 assembly code is cross-compiled using the open source tool [z88dk](https://g
 <img src="images/screen1.png" alt="zen80g Terminal Screen" width="700">
 
 <img src="images/screen2.png" alt="zen80g Terminal Screen" width="700">
-
-<img src="images/screen3.png" alt="zen80g Terminal Screen" width="700">
 
 # Assembling sample programs
 I'm still learning the capabilities of z88dk. The following command tries out a bunch of the output features. Since this simulator is not based on any real model, I use the `-b` option to declare a raw binary with no special header on the file.
@@ -143,3 +173,124 @@ Appmake Options:
 ```
 # Running sample programs
 `zen80g -program monitor.o`
+
+# Adding simulated devices to the zen80g virtual machine
+The zen80 simulator used by the zen80g virtual computer handles the simulation of interrupts from the host. When a real device interrupts the host, the host notifies zen80 simulator by setting the cpu.INT boolean true and providing the low byte vector for the interrupt service routing. On each execution cycle, zen80 checks the interrupt flag. If true, it activates the interrupt service, collects the cpu.I and the Mode 2 vector (low byte of service routine) from the interruptSources in the InerruptController
+struct. These struct must be set up on initialization of the zen80g virtual machine. The InterruptController gives lowest priority to the built-in terminal source.
+
+```
+type InterruptController struct {
+	*zen80io.MappedIO
+	mu                     sync.RWMutex
+	interruptVector        uint8
+	mode0Instruction       []uint8
+	terminalInput          []byte
+	terminalInputPort      uint16
+	terminalOutputPort     uint16
+	terminalOutputHandler  func(uint8)
+	interruptSources       []*InterruptSource
+	interruptSourcesByName map[string]*InterruptSource
+	terminalInterrupt      *InterruptSource
+}
+
+// InterruptSource represents one device's interrupt request and Mode 2 vector.
+// Device sources are checked in registration order; the terminal source has
+// lower priority than registered device sources.
+type InterruptSource struct {
+	controller *InterruptController
+	name       string
+	vector     uint8
+	pending    bool
+}
+```
+
+To initialize the cpu, the zen80g program populates an array of InterruptSource, one for each simulated device, and then calls NewInterruptController with the address of the array.
+
+When a real device interrupt the host. The host activates the zen80 interrupt by setting cpu.INT true and supplying the name of the interrupting source which the simulator uses to find the vector to generate the low byte of the interruot service routine in the interrupt vector table in simulated memory.
+
+When an interrupt occurs, the program calls GetInterruptVector(). GetInterruptVector searchs through the InterruptSources array in priority order for a source with .pending set true. The first one found is returned and used to pass to the z80 cou as the interrupt low byte vector.
+
+The host program uses these functions to generate an interrupt to the zen80 simulator:
+```
+// Request asserts this source's interrupt until Clear is called.
+func (s *InterruptSource) Request() {
+	s.controller.mu.Lock()
+	s.pending = true
+	s.controller.mu.Unlock()
+}
+
+// Clear deasserts this source's interrupt request.
+func (s *InterruptSource) Clear() {
+	s.controller.mu.Lock()
+	s.pending = false
+	s.controller.mu.Unlock()
+}
+
+// IsPending reports whether this source is currently requesting an interrupt.
+func (s *InterruptSource) IsPending() bool {
+	s.controller.mu.RLock()
+	defer s.controller.mu.RUnlock()
+	return s.pending
+}
+
+// HasPendingInterrupt reports whether any registered device is requesting an interrupt.
+func (c *InterruptController) HasPendingInterrupt() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, source := range c.interruptSources {
+		if source.pending {
+			return true
+		}
+	}
+	return false
+}
+```
+The host program is responsible for clearing the interrupt once it is serviced so that other devices have a chance to
+assert interrupts.
+
+## Example for a device with 8 switch ports and an interrupt
+Add a new device called SwitchBlock that can provide 8 bits of input as well as an interrupt on port 1.
+The port-1 read can use the controller’s embedded MappedIO; leave the terminal on its default port 0:
+```
+switchBlock := devices.NewSwitchBlock()
+controller.RegisterReadHandler(0x01, func(_ uint16) uint8 {
+    return switchBlock.Read() // Use the SwitchBlock's actual read method.
+})
+```
+Z80 IN operations on port 1 will then read the switch value. Don’t call SetTerminalInputPort(1), since that routes reads to the terminal input queue instead.
+
+The interrupt part is not automatic: the controller currently maps I/O ports, but it doesn’t register or aggregate interrupt sources. For a standalone SwitchBlock, its interrupt event must request the interrupt by calling Request(), and SetMode2Handler must point the selected vector to an interrupt handler that reads or acknowledges the SwitchBlock.
+
+If the terminal and SwitchBlock need to interrupt at the same time, there’s an important limitation: the controller stores a single interrupt vector, and the terminal-specific updater in buttonfunctions.go can clear cpu.INT when terminal input drains. Supporting multiple interrupting devices cleanly would require a shared interrupt-request/acknowledgment mechanism and a handler that identifies the pending source.
+
+Implemented multi-device interrupt support. Devices now register an InterruptSource with its own Mode 2 vector, then call 
+Request() when they need service and Clear() when acknowledged. The controller selects the highest-priority pending source: registered devices are prioritized in registration order, ahead of the built-in terminal source. The CPU’s INT line now reflects whether any source is pending.
+
+For a SwitchBlock on port 1, the setup looks like:
+```
+switchIRQ, err := controller.RegisterInterruptSource("switches", 0x02)
+if err != nil {
+    return err
+}
+
+controller.RegisterReadHandler(0x01, func(uint16) uint8 {
+    return switchBlock.Read() // Replace with the device's read method.
+})
+
+if err := controller.InstallMode2Handler(mem, cpu.I, 0x02, switchHandlerAddress); err != nil {
+    return err
+}
+
+// On a switch event:
+switchIRQ.Request()
+
+// In the switch interrupt handler, after servicing the device:
+switchIRQ.Clear()
+```
+A Z80 program would use the IN(1) op code to read the byte from the switch block.
+
+The registration and per-source vector APIs are in interruptcontroller.go; the UI now synchronizes the CPU line from all pending sources in buttonfunctions.go.
+
+**Each device must still request and clear its own interrupt; the controller doesn’t infer interrupts from port reads.**
+
+The physical I2C LEDBlock status is readable from port `0x02`, but LED state changes do not request interrupts.

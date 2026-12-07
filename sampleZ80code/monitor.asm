@@ -12,7 +12,10 @@ IHDLR_TERMINAL_VECTOR:          EQU 0x00
 MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
+TIMER_PORT                      EQU 0x00
 TERMINAL_PORT                   EQU 0x00
+STATUSLEDS_PORT                 EQU 0x02
+SWITCHES_PORT                   EQU 0x03
 NULL:                           EQU 0x00
 EOS:                            EQU 0x00
 HASH:                           EQU '#'
@@ -33,12 +36,13 @@ DEFS 256-3
 ;************** INTERRUPT VECTOR TABLE **************
 ; 0x0100 - 0x01ff reserved for interrupt vector table
 ; Interrupt Vector Table
-; First 3 words - 2 byte address per vector on even boundary
-DW IHDLR_TERMINAL       ; vector 0 - interrupt on keyboard Enter pressed
-DW IHDLR_UNKNOWN        ; vector 2
-DW IHDLR_UNKNOWN        ; vector 4
+; First 2 words - 2 byte address per vector on even boundary
+DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
+DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
+DW IHDLR_STATUSLEDS     ; vector 4 - interrupt when any status LED changes state
+DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes state
 ; Reserve remainder of block for IV table
-DEFS 256-6
+DEFS 256-8
 
 ;****************************************************
 ;*************** SYSTEM MONITOR *********************
@@ -62,6 +66,9 @@ WAIT:
         ; notifications to be lost
         NOP
         NOP
+        ; Get the status LED's state
+        ; Print it to the terminal with a NL
+        CALL CHK_STATUSLEDS
         NOP
         NOP
         LD A, (INPUTFLAG)
@@ -71,7 +78,24 @@ WAIT:
         LD (INPUTFLAG), A       ; Clear terminal data flag
         JP WAIT                 ; Keep waiting
 
+;****************** End MAIN loop **************************
+
+;***
+;****** Interrupt Handler **********************************
+;*** for TIMER
 ;***********************************************************
+; Start Interrupt handler code
+IHDLR_TIMER:
+        DI
+        PUSH AF
+        NOP                     ; Read the characters from the terminal
+        NOP                     ; Echo the line to the terminal
+        POP AF
+        EI
+        RETI
+;***********************************************************
+
+;***
 ;****** Interrupt Handler **********************************
 ;*** for TERMINAL_PORT
 ;***********************************************************
@@ -84,8 +108,39 @@ IHDLR_TERMINAL:
         POP AF
         EI
         RETI
-
 ;***********************************************************
+
+;***
+;****** Interrupt Handler **********************************
+;*** for STATUSLEDS_PORT
+;***********************************************************
+; Start Interrupt handler code
+IHDLR_STATUSLEDS:
+        DI
+        PUSH AF
+        NOP
+        NOP
+        POP AF
+        EI
+        RETI
+;***********************************************************
+
+;***
+;****** Interrupt Handler **********************************
+;*** for SWITCHES_PORT
+;***********************************************************
+; Start Interrupt handler code
+IHDLR_SWITCHES:
+        DI
+        PUSH AF
+        NOP                 ; Read the characters from the terminal
+        NOP                 ; Echo the line to the terminal
+        POP AF
+        EI
+        RETI
+;***********************************************************
+
+;***
 ;******** Subroutine: READ_LINE ***************************
 ;*** Reads chars from terminal buffer into INBUFFER
 ;*** Terminates string with EOS
@@ -129,7 +184,7 @@ done_read_line:
         POP AF
         RET                  ; INBUFFER contains string terminated by EOS
 
-;**********************************************************
+;***
 ;****** Subroutine: PROCESS_LINE **************************
 ;* Retrieves and tests terminal lines *********************
 ;* If prefixed by '#', treats as Command
@@ -155,17 +210,15 @@ PROCESS_LINE_DONE:
         RET
 
 
-;***********************************************************
+;***
 ;******** Subroutine: PRINT_LINE ***************************
 ;*** IX: Input - points to buffer
-;*** IY: points to outbut buffer
 ;*** Processes input string until EOS char
 ;*** Writes to TERMINAL_OUT and ends line with NL char
 ;***********************************************************
 PRINT_LINE:
         PUSH AF
         PUSH IX
-        LD IX, INBUFFER
 L_PRINT_LINE:
         LD A, (IX+0)
         CP EOS         ; End of string?
@@ -180,21 +233,68 @@ DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
         POP AF
         RET
 
+;***
+;******** Subroutine: PRINT_CHAR ***************************
+;*** A: Input - character to output
+;*** IY: points to output buffer
+;*** Writes to TERMINAL_OUT and ends line with NL char
 ;***********************************************************
+PRINT_CHAR:
+        PUSH AF
+        OUT (TERMINAL_PORT), A
+        ; Finish by writing a NL to terminal
+        LD A, NEWLINE
+        OUT (TERMINAL_PORT), A
+        POP AF
+        RET
+
+;***
+;******** Subroutine: CHK_STATUSLEDS ***********************
+;*** Registers preserved
+;*** Checks if ny of the 8 status LEDs changed state.
+;*** If so, print change message to terminal
+;***********************************************************
+LEDSSTATUS:     DB      0x00    ;reserve storage for status
+CHK_STATUSLEDS:
+        PUSH AF
+        PUSH HL
+        PUSH IX
+        LD HL, LEDSSTATUS
+        IN A, (STATUSLEDS_PORT)
+        CP (HL)
+        JR Z, DONE_CHK_STATUSLEDS
+        LD (HL), A              ; save the new status
+        ; status changed, print msg
+        LD IX, LED_STATUS_CHANGED_MSG
+        CALL PRINT_LINE
+DONE_CHK_STATUSLEDS:
+        POP IX
+        POP HL
+        POP AF
+        RET
+
+
+;***
 ;************* Subroutine: PUSH_INPUT **********************
 ;*** Pushes address on input queue
 ;*** IY = Address to be pushed
 ;***********************************************************
 
 
-;***********************************************************
+;***
 ;************* Subroutine: POP_INPUT **********************
 ;*** Pops address off input queue
 ;*** IY = returned address
 ;***********************************************************
 
-
+;***
+;*********************** Messages **************************
+;*** Each string terminated by NULL ************************
 ;***********************************************************
+LED_STATUS_CHANGED_MSG: DB    "Status LEDs have changed.", 0
+
+
+;***
 ;******** Input Queue ***************************
 ;*** Contains 2-byte pointers to the line in the Heap
 ;*** Queue grows low to high
@@ -208,7 +308,7 @@ INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
 
 
 
-;***********************************************************
+;***
 ;******** String Heap ***************************
 ;*** All strings are terminated by EOS
 ;*** Heap grows continuously
