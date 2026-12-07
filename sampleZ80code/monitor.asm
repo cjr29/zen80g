@@ -13,6 +13,8 @@ MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
 TERMINAL_PORT                   EQU 0x00
+STATUSLEDS_PORT                 EQU 0x01
+IHDLR_SWITCHES                  EQU 0x02
 NULL:                           EQU 0x00
 EOS:                            EQU 0x00
 HASH:                           EQU '#'
@@ -81,6 +83,20 @@ IHDLR_TERMINAL:
         PUSH AF
         CALL READ_LINE      ; Read the characters from the terminal
         CALL PRINT_LINE     ; Echo the line to the terminal
+        POP AF
+        EI
+        RETI
+
+;***********************************************************
+;****** Interrupt Handler **********************************
+;*** for STATUSLEDS_PORT
+;***********************************************************
+; Start Interrupt handler code
+IHDLR_STATUSLEDS:
+        DI
+        PUSH AF
+        NOP
+        NOP
         POP AF
         EI
         RETI
