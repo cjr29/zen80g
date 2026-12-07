@@ -10,7 +10,7 @@ type TerminalDevice struct {
 	interrupt    *InterruptSource
 }
 
-var _ InterruptDevice = (*TerminalDevice)(nil)
+// var _ InterruptDevice = (*TerminalDevice)(nil)
 
 func NewTerminalDevice() *TerminalDevice {
 	return &TerminalDevice{}

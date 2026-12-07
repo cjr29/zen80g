@@ -86,6 +86,47 @@ func TestLEDBlockGetStateReadsActiveLowOutputs(t *testing.T) {
 	}
 }
 
+func TestLEDBlockRequestsInterruptWhenOutputLinesChange(t *testing.T) {
+	bus := &fakeI2CBus{}
+	block := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}
+	controller := NewInterruptController()
+	source, err := controller.RegisterInterruptSource("led-block", 0x02)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block.SetInterruptSource(source)
+
+	if err := block.WriteState(0xff); err != nil {
+		t.Fatal(err)
+	}
+	if source.IsPending() {
+		t.Fatal("writing the unchanged state requested an interrupt")
+	}
+
+	if err := block.WriteState(0xfe); err != nil {
+		t.Fatal(err)
+	}
+	if !source.IsPending() {
+		t.Fatal("changing an LED output did not request an interrupt")
+	}
+
+	source.Clear()
+	if err := block.WriteState(0xfe); err != nil {
+		t.Fatal(err)
+	}
+	if source.IsPending() {
+		t.Fatal("writing the same state requested an interrupt")
+	}
+
+	bus.readByte = 0xfc
+	if _, err := block.GetState(); err != nil {
+		t.Fatal(err)
+	}
+	if !source.IsPending() {
+		t.Fatal("detecting a changed LED output state did not request an interrupt")
+	}
+}
+
 func TestI2CBlockMethodsValidateAndPropagateErrors(t *testing.T) {
 	bus := &fakeI2CBus{}
 	led := &LEDBlock{device: &i2c.Dev{Addr: LEDBlockAddress, Bus: bus}, state: 0xff}

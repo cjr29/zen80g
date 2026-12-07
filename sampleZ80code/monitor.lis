@@ -65,7 +65,7 @@ monitor.asm:
     33                          ;************** INTERRUPT VECTOR TABLE **************
     34                          ; 0x0100 - 0x01ff reserved for interrupt vector table
     35                          ; Interrupt Vector Table
-    36                          ; First 3 words - 2 byte address per vector on even boundary
+    36                          ; First 2 words - 2 byte address per vector on even boundary
     37  0100  1902              DW IHDLR_TERMINAL       ; vector 0 - interrupt on keyboard Enter pressed
     38  0102  0000              DW IHDLR_UNKNOWN        ; vector 2
     39  0104  0000              DW IHDLR_UNKNOWN        ; vector 4

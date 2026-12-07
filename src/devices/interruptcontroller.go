@@ -33,7 +33,7 @@ type InterruptSource struct {
 func NewInterruptController() *InterruptController {
 	controller := &InterruptController{
 		MappedIO:               zen80io.NewMappedIO(),
-		interruptVector:        0x00,
+		interruptVector:        0x00,	// Default vector for Mode 2 interrupts
 		mode0Instruction:       []uint8{0xFF},
 		interruptSourcesByName: make(map[string]*InterruptSource),
 	}

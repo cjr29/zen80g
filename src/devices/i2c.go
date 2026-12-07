@@ -17,9 +17,10 @@ const (
 )
 
 type LEDBlock struct {
-	device *i2c.Dev
-	mu     sync.Mutex
-	state  byte
+	device    *i2c.Dev
+	mu        sync.Mutex
+	state     byte
+	interrupt *InterruptSource
 }
 
 type SwitchBlock struct {
@@ -72,8 +73,14 @@ func GetSwitchBlock() *SwitchBlock {
 	return switches
 }
 
+func (l *LEDBlock) SetInterruptSource(source *InterruptSource) {
+	l.mu.Lock()
+	l.interrupt = source
+	l.mu.Unlock()
+}
+
 func (l *LEDBlock) OnAll() error {
-	return l.writeState(0x00)
+	return l.WriteState(0x00)
 }
 
 func (l *LEDBlock) On(ledNumber int) error {
@@ -86,7 +93,7 @@ func (l *LEDBlock) On(ledNumber int) error {
 }
 
 func (l *LEDBlock) OffAll() error {
-	return l.writeState(0xff)
+	return l.WriteState(0xff)
 }
 
 func (l *LEDBlock) Off(ledNumber int) error {
@@ -107,11 +114,15 @@ func (l *LEDBlock) GetState() (uint8, error) {
 	if err := l.device.Tx(nil, rawState[:]); err != nil {
 		return 0, fmt.Errorf("read LED state: %w", err)
 	}
+	changed := l.state != rawState[0]
 	l.state = rawState[0]
+	if changed && l.interrupt != nil {
+		l.interrupt.Request()
+	}
 	return ^rawState[0], nil
 }
 
-func (l *LEDBlock) writeState(state byte) error {
+func (l *LEDBlock) WriteState(state byte) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.writeStateLocked(state)
@@ -121,7 +132,11 @@ func (l *LEDBlock) writeStateLocked(state byte) error {
 	if err := l.device.Tx([]byte{state}, nil); err != nil {
 		return fmt.Errorf("write LED state: %w", err)
 	}
+	changed := l.state != state
 	l.state = state
+	if changed && l.interrupt != nil {
+		l.interrupt.Request()
+	}
 	return nil
 }
 

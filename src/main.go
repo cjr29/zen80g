@@ -62,19 +62,6 @@ func main() {
 		}
 	}
 
-	// for i := 0; i < 8; i++ {
-	// 	if err := devices.SetLED(i, true); err != nil {
-	// 		log.Fatalf("Failed to turn on LED %d: %v", i, err)
-	// 	}
-	// }
-	// Delay for a moment to see the LEDs on, then turn them off one by one.
-
-	// for i := 0; i < 8; i++ {
-	// 	if err := devices.SetLED(i, false); err != nil {
-	// 		log.Fatalf("Failed to turn off LED %d: %v", i, err)
-	// 	}
-	// }
-
 	/****************************************************************/
 	/***********      Set up Z80 emulator    ************************/
 	/****************************************************************/
@@ -195,7 +182,7 @@ func main() {
 		case "!!int":
 			// Trigger the terminal's interrupt handler
 			//cpu.INT = true
-			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", vector))
+			uifunctions.AppendStatus(status, fmt.Sprintf("NOT ACTIVE: Triggering interrupt at vector %02X.", terminalVector))
 		// case "#":
 		// 	// Command to Z80 real-time monitor. For now, just echo the command to the status window.
 		// 	uifunctions.AppendStatus(status, fmt.Sprintf("Z80 Monitor Command: %s", inputLine))

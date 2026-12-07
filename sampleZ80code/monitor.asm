@@ -35,8 +35,8 @@ DEFS 256-3
 ; Interrupt Vector Table
 ; First 2 words - 2 byte address per vector on even boundary
 DW IHDLR_TERMINAL       ; vector 0 - interrupt on keyboard Enter pressed
-DW IHDLR_UNKNOWN        ; vector 2
-DW IHDLR_UNKNOWN        ; vector 4
+DW IHDLR_STATUSLEDS     ; vector 2
+DW IHDLR_SWITCHES       ; vector 4
 ; Reserve remainder of block for IV table
 DEFS 256-6
 

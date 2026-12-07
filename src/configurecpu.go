@@ -35,10 +35,9 @@ import (
 */
 
 const (
-	// The address of the interrupt service routine for the demo program.
-	interruptVectorTable = 0x0100
-	// The interrupt vector for the demo program.
-	vector = 0x00
+	interruptVectorTable uint16 = 0x0100
+	terminalVector       uint8  = 0x00
+	ledBlockVector       uint8  = 0x02
 )
 
 var (
@@ -53,16 +52,19 @@ func configureCPU() {
 	mem = memory.NewRAM()
 	interruptController = devices.NewInterruptController()
 	terminalDevice = devices.NewTerminalDevice()
-	// ledController := devices.NewLEDBlockController()
-	// switchController := devices.NewSwitchBlockController()
 	cpu = z80.New(mem, interruptController)
-	// Set Interrupt Mode to Mode 2, and Interrupt Vector to 0x01 (default)
+	// Mode 2 uses I as the high byte of the vector-table address.
 	cpu.IM = 2
-	cpu.I = vector
-	if err := interruptController.InstallMode2Handler(mem, cpu.I, vector, interruptVectorTable); err != nil {
+	cpu.I = uint8(interruptVectorTable >> 8)
+	// Register devices that can generate Mode 2 interrupts with the interrupt controller.
+	if _, err := interruptController.RegisterDevice("terminal", terminalVector, 0x00, 0x00, terminalDevice); err != nil {
 		log.Fatal(err)
 	}
-	if _, err := interruptController.RegisterDevice("terminal", vector, 0x00, 0x00, terminalDevice); err != nil {
+	ledSource, err := interruptController.RegisterInterruptSource("led-block", ledBlockVector)
+	if err != nil {
 		log.Fatal(err)
+	}
+	if ledBlock := devices.GetLEDBlock(); ledBlock != nil {
+		ledBlock.SetInterruptSource(ledSource)
 	}
 }
