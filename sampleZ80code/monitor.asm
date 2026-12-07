@@ -13,7 +13,7 @@ MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
 TIMER_PORT                      EQU 0x00
-TERMINAL_PORT                   EQU 0x01
+TERMINAL_PORT                   EQU 0x00
 STATUSLEDS_PORT                 EQU 0x02
 SWITCHES_PORT                   EQU 0x03
 NULL:                           EQU 0x00
