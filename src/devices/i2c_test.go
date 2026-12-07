@@ -154,3 +154,16 @@ func TestSwitchBlockGetStateUsesActiveLowInputs(t *testing.T) {
 		t.Fatalf("getState(0) = %t, %v; want false, nil", active, err)
 	}
 }
+
+func TestSwitchBlockReadReturnsActiveLowBitmap(t *testing.T) {
+	bus := &fakeI2CBus{readByte: 0b11110110}
+	block := &SwitchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
+
+	got, err := block.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := uint8(0b00001001); got != want {
+		t.Fatalf("Read() = %#02x, want %#02x", got, want)
+	}
+}

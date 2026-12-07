@@ -55,6 +55,7 @@ func main() {
 			log.Fatalf("Failed to initialize I2C devices: %v", err)
 		}
 		leds = devices.GetLEDBlock()
+		switches = devices.GetSwitchBlock()
 		var err error
 		initialLEDState, err = leds.GetState()
 		if err != nil {

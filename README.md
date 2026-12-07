@@ -1,12 +1,12 @@
 # zen80g
 zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator. 
 
-This is a fictional computer built around a Z80 processor with 64K bytes of memory, a timer on I/O port 0 tghat generates a Mode 2 interrupt every 100ms for use in a future multi-tasking monitor, a simple I/O terminal on I/O port 1, 8-LED status display on I/O port 2, and an 8-switch input array on I/O port 3.
+This is a fictional computer built around a Z80 processor with 64K bytes of memory. The I/O map reserves port 0 for a timer, uses port 1 for the terminal/keyboard, port 2 for the 8-LED status display, and port 3 for the 8-switch input array. Timer interrupt generation is not currently implemented.
 
 The simulator control program, zen80g, checks if it is running on a Mac. If so, it doesn't try to activate the i2c interface and hardware devices. Otherwise, it is assumed that the user has loaded the program on a Raspberry Pi and connected an i2c controller board with arrays of LED lights and SPST switches.
 
 # Release Notes
-v2.0.0 - New feature. Simulate I/O devices. Port(0) - Terminal, Port(1) - Timer, Port(2)- 8 LED controller. Port(3) - 8 SPST input. No interrupts. Support setting the LEDs ON/OFF and reading state of SPST switches.
+v2.0.0 - Simulated I/O devices use port 0 for the timer, port 1 for the terminal/keyboard, port 2 for the 8-LED controller, and port 3 for the 8-switch input.
 
 v1.0.0 - The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
 
@@ -64,7 +64,7 @@ The **Terminal** pane combines Z80 output and the input line in one scrolling tr
 
 There are two ways I could have gone with the terminal. One would be to simulate the Z80 implementing its own terminal handler where it constantly polls the terminal port for the next character and then takes action. The second is to assume that we have an existing terminal device that supplies lines of text terminated by a newline (0x0A) character and an interrupt to notify the processer it has input. The first way would be fun, but not real interesting. The second way gets the entire terminal out of the way and lets us write other code that does moe complex things while exercising the interrupt handling of the simulator. I chose the second methof, so that the keyboard entry can send commands to either the simulator (zen80g) or to the Z80 itself. Start a line with a '!!' bang-bang will send it all subsequent characters to the zen80g simulator for meta actions. Starting with a '#' hash character will send it and subsequent characters to the Z80 interrupt handler with a Mode 2 maskable interrupt. It is up to the Z80 to handle the parsing and actions commanded by the line. If neither lead character is provided, the line is just sent to the Z80 with an interrupt and it can do what it wants -- use it as input data, etc.
 
-Enter ordinary text in the **Terminal Input** field and press Enter to submit the complete line. The submitted line can be either a Directive to the zen80 simulator or a Command to the simulated Z80 processor (typically a small  ROM monitor program always running waiting for interrupts). The input device raises a maskable interrupt only after Enter submits the line. The Z80 program running in the simulator reads a line of characters when it receives a Mode 2 interrupt from I/O port `00` using `IN A,(0)`. Each submitted line, including an empty line, ends with line feed (`0x0A`). The Z80 interrupt handler should write (echo) the byte in A to the Terminal Output with `OUT (0),A`. Directives such as `!!run`, `!!pause`, `!!step`, `!!reset`, and `!exit` remain simulator commands and are not queued as text to the Z80. Therefore, simulator Directives do not generate an interrupt and are not seen by the Z80. Lines beginning with '#' are passed through to the Z80 code and should be handled as Commands to a simulated monitor in the Z80. All other keystrokes are passed on to the Z80 interrupt handler when Enter is pressed. A terminal input string passed to the Z80 always ends in a newline (0x0A), so it can be used to check for end of input by the interrupt handler. A sample z80 program with interrupt handler is provided in this distribution named **test1.asm**.
+Enter ordinary text in the **Terminal Input** field and press Enter to submit the complete line. The submitted line can be either a Directive to the zen80 simulator or a Command to the simulated Z80 processor (typically a small  ROM monitor program always running waiting for interrupts). The input device raises a maskable interrupt only after Enter submits the line. The Z80 program running in the simulator reads a line of characters when it receives a Mode 2 interrupt and reads the terminal from I/O port `01` using `IN A,(1)`. Each submitted line, including an empty line, ends with line feed (`0x0A`). The Z80 interrupt handler should write (echo) the byte in A to the Terminal Output with `OUT (1),A`. Directives such as `!!run`, `!!pause`, `!!step`, `!!reset`, and `!exit` remain simulator commands and are not queued as text to the Z80. Therefore, simulator Directives do not generate an interrupt and are not seen by the Z80. Lines beginning with '#' are passed through to the Z80 code and should be handled as Commands to a simulated monitor in the Z80. All other keystrokes are passed on to the Z80 interrupt handler when Enter is pressed. A terminal input string passed to the Z80 always ends in a newline (0x0A), so it can be used to check for end of input by the interrupt handler. A sample z80 program with interrupt handler is provided in this distribution named **test1.asm**.
 
 Since this is a GUI-based project, the main() function will be the user presentation with a grid-style layout on the terminal so it can be run without having a desktop environment. Button widgets on the GUI will support Single-Step, Run, and other zen80 functions. A section of the grid display will provide hex and ASCII inspection of the Z80 memory. Z80 register content will be updated in real-time. Memory, Register, and Stack panes are updated every 100 milliseconds. I'm adding the ability to load assembled object code from a file directly into the Z80 memory at a specified address. I will attempt to keep this project linked to the z80 project to take advantage of any updates it provides.
 
@@ -248,16 +248,19 @@ func (c *InterruptController) HasPendingInterrupt() bool {
 The host program is responsible for clearing the interrupt once it is serviced so that other devices have a chance to
 assert interrupts.
 
-## Example for a device with 8 switch ports and an interrupt
-Add a new device called SwitchBlock that can provide 8 bits of input as well as an interrupt on port 1.
-The port-1 read can use the controller’s embedded MappedIO; leave the terminal on its default port 0:
+## Example for an 8-switch input
+The SwitchBlock provides 8 bits of input on port 3. The terminal/keyboard uses port 1:
 ```
-switchBlock := devices.NewSwitchBlock()
-controller.RegisterReadHandler(0x01, func(_ uint16) uint8 {
-    return switchBlock.Read() // Use the SwitchBlock's actual read method.
+switchBlock := devices.GetSwitchBlock()
+controller.RegisterReadHandler(0x03, func(_ uint16) uint8 {
+    state, err := switchBlock.Read()
+    if err != nil {
+        log.Printf("Failed to read switches: %v", err)
+    }
+    return state
 })
 ```
-Z80 IN operations on port 1 will then read the switch value. Don’t call SetTerminalInputPort(1), since that routes reads to the terminal input queue instead.
+Z80 IN operations on port 3 read the switch value.
 
 The interrupt part is not automatic: the controller currently maps I/O ports, but it doesn’t register or aggregate interrupt sources. For a standalone SwitchBlock, its interrupt event must request the interrupt by calling Request(), and SetMode2Handler must point the selected vector to an interrupt handler that reads or acknowledges the SwitchBlock.
 
@@ -266,15 +269,19 @@ If the terminal and SwitchBlock need to interrupt at the same time, there’s an
 Implemented multi-device interrupt support. Devices now register an InterruptSource with its own Mode 2 vector, then call 
 Request() when they need service and Clear() when acknowledged. The controller selects the highest-priority pending source: registered devices are prioritized in registration order, ahead of the built-in terminal source. The CPU’s INT line now reflects whether any source is pending.
 
-For a SwitchBlock on port 1, the setup looks like:
+For a SwitchBlock on port 3, the setup looks like:
 ```
 switchIRQ, err := controller.RegisterInterruptSource("switches", 0x02)
 if err != nil {
     return err
 }
 
-controller.RegisterReadHandler(0x01, func(uint16) uint8 {
-    return switchBlock.Read() // Replace with the device's read method.
+controller.RegisterReadHandler(0x03, func(uint16) uint8 {
+    state, err := switchBlock.Read()
+    if err != nil {
+        log.Printf("Failed to read switches: %v", err)
+    }
+    return state
 })
 
 if err := controller.InstallMode2Handler(mem, cpu.I, 0x02, switchHandlerAddress); err != nil {
@@ -287,7 +294,7 @@ switchIRQ.Request()
 // In the switch interrupt handler, after servicing the device:
 switchIRQ.Clear()
 ```
-A Z80 program would use the IN(1) op code to read the byte from the switch block.
+A Z80 program would use the IN(3) op code to read the byte from the switch block.
 
 The registration and per-source vector APIs are in interruptcontroller.go; the UI now synchronizes the CPU line from all pending sources in buttonfunctions.go.
 

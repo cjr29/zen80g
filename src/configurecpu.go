@@ -41,17 +41,26 @@ const (
 	terminalVector       uint8  = 0x02
 	ledBlockVector       uint8  = 0x04
 	switchBlockVector    uint8  = 0x06
-	terminalInPort       uint16 = 0x00
-	terminalOutPort      uint16 = 0x00
-	ledBlockInPort       uint16 = 0x01
-	ledBlockOutPort      uint16 = 0x01
-	switchBlockInPort    uint16 = 0x02
-	switchBlockOutPort   uint16 = 0x02
-	statusLEDsPort       uint16 = 0x02
+	timerPort            uint16 = 0x00 // Reserved; timer I/O and interrupt generation are not implemented.
+	terminalInPort       uint16 = 0x01
+	terminalOutPort      uint16 = 0x01
+	ledBlockInPort       uint16 = 0x02
+	ledBlockOutPort      uint16 = 0x02
+	switchBlockInPort    uint16 = 0x03
+	statusLEDsPort       uint16 = ledBlockInPort
 )
 
 type ledStateReader interface {
 	GetState() (uint8, error)
+}
+
+type ledBlockIO interface {
+	ledStateReader
+	WriteState(byte) error
+}
+
+type switchStateReader interface {
+	Read() (uint8, error)
 }
 
 var (
@@ -82,8 +91,20 @@ func configureCPU() {
 		ledBlock.SetInterruptSource(ledSource)
 	}
 	if leds != nil {
-		registerStatusLEDReadHandler(interruptController, leds)
+		registerLEDBlockIO(interruptController, leds)
 	}
+	if switches != nil {
+		registerSwitchBlockIO(interruptController, switches)
+	}
+}
+
+func registerLEDBlockIO(controller *devices.InterruptController, ledBlock ledBlockIO) {
+	registerStatusLEDReadHandler(controller, ledBlock)
+	controller.RegisterWriteHandler(ledBlockOutPort, func(_ uint16, value uint8) {
+		if err := ledBlock.WriteState(value); err != nil {
+			log.Printf("Failed to write LED block to port %#02x: %v", ledBlockOutPort, err)
+		}
+	})
 }
 
 func registerStatusLEDReadHandler(controller *devices.InterruptController, ledBlock ledStateReader) {
@@ -91,6 +112,16 @@ func registerStatusLEDReadHandler(controller *devices.InterruptController, ledBl
 		state, err := ledBlock.GetState()
 		if err != nil {
 			log.Printf("Failed to read status LEDs from port %#02x: %v", statusLEDsPort, err)
+		}
+		return state
+	})
+}
+
+func registerSwitchBlockIO(controller *devices.InterruptController, switchBlock switchStateReader) {
+	controller.RegisterReadHandler(switchBlockInPort, func(uint16) uint8 {
+		state, err := switchBlock.Read()
+		if err != nil {
+			log.Printf("Failed to read switches from port %#02x: %v", switchBlockInPort, err)
 		}
 		return state
 	})
