@@ -14,7 +14,7 @@ monitor.asm:
     13                          INTERRUPT_VECTOR_TABLE:         EQU 0X0100
     14                          INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
     15                          TIMER_PORT                      EQU 0x00
-    16                          TERMINAL_PORT                   EQU 0x00
+    16                          TERMINAL_PORT                   EQU 0x01
     17                          STATUSLEDS_PORT                 EQU 0x02
     18                          SWITCHES_PORT                   EQU 0x03
     19                          NULL:                           EQU 0x00
@@ -228,7 +228,7 @@ monitor.asm:
    156  0299  0600                      LD   B,0
    157                          
    158                          read_char:
-   159  029b  db00                      IN   A,(TERMINAL_PORT)
+   159  029b  db01                      IN   A,(TERMINAL_PORT)
    160  029d  fe0a                      CP   NEWLINE         ; LF?
    161  029f  280d                      JR   Z,got_lf        ; Don't store the LF
    162                          
@@ -295,12 +295,12 @@ monitor.asm:
    223  02d8  dd7e00                    LD A, (IX+0)
    224  02db  fe00                      CP EOS         ; End of string?
    225  02dd  cae602                    JP Z, DONE_PRINT_LINE
-   226  02e0  d300                      OUT (TERMINAL_PORT), A
+   226  02e0  d301                      OUT (TERMINAL_PORT), A
    227  02e2  dd23                      INC IX
    228  02e4  18f2                      JR L_PRINT_LINE         ; Loop
    229                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
    230  02e6  3e0a                      LD A, NEWLINE
-   231  02e8  d300                      OUT (TERMINAL_PORT), A
+   231  02e8  d301                      OUT (TERMINAL_PORT), A
    232  02ea  dde1                      POP IX
    233  02ec  f1                        POP AF
    234  02ed  c9                        RET
@@ -313,10 +313,10 @@ monitor.asm:
    241                          ;***********************************************************
    242                          PRINT_CHAR:
    243  02ee  f5                        PUSH AF
-   244  02ef  d300                      OUT (TERMINAL_PORT), A
+   244  02ef  d301                      OUT (TERMINAL_PORT), A
    245                                  ; Finish by writing a NL to terminal
    246  02f1  3e0a                      LD A, NEWLINE
-   247  02f3  d300                      OUT (TERMINAL_PORT), A
+   247  02f3  d301                      OUT (TERMINAL_PORT), A
    248  02f5  f1                        POP AF
    249  02f6  c9                        RET
    250                          
