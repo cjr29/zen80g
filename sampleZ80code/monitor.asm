@@ -103,8 +103,11 @@ IHDLR_TIMER:
 IHDLR_TERMINAL:
         DI
         PUSH AF
+        PUSH IX
         CALL READ_LINE      ; Read the characters from the terminal
+        LD IX, INBUFFER
         CALL PRINT_LINE     ; Echo the line to the terminal
+        POP IX
         POP AF
         EI
         RETI
