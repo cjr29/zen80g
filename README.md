@@ -1,5 +1,9 @@
 # zen80g
-zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator. It is a fictional computer built around a Z80 processor with 64K bytes of memory, a simple I/O terminal, 8-LED output display, and 8-switch input array.
+zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator. 
+
+This is a fictional computer built around a Z80 processor with 64K bytes of memory, a timer on I/O port 0 tghat generates a Mode 2 interrupt every 100ms for use in a future multi-tasking monitor, a simple I/O terminal on I/O port 1, 8-LED status display on I/O port 2, and an 8-switch input array on I/O port 3.
+
+The simulator control program, zen80g, checks if it is running on a Mac. If so, it doesn't try to activate the i2c interface and hardware devices. Otherwise, it is assumed that the user has loaded the program on a Raspberry Pi and connected an i2c controller board with arrays of LED lights and SPST switches.
 
 # Release Notes
 v2.0.0 - New feature. Simulate I/O devices. Port(0) - Terminal, Port(1) - Timer, Port(2)- 8 LED controller. Port(3) - 8 SPST input. No interrupts. Support setting the LEDs ON/OFF and reading state of SPST switches.
@@ -25,6 +29,32 @@ You may notice I'm using **Simulator** instead of **Emulator**. I'm old-school, 
 
 I'm doing this for fun and to contribute to the retro computing community. Feel free to borrow and change as you wish. Comments and suggestions are always welcome. Submit an Issue in GitHub. I'm always open to collaboration with others who enjoy retro microprocessors.
 
+# Operation
+zen80g represents an imaginary Z80-based computer with a keyboard, display, eight input switches, and eight status lights. It has 64k bytes of memory.
+
+The terminal input line at the bottom of the window has a ">" to indicate where to type. As the user presses Return, the line of text is queued to the simulator. It is parsed and one of three things can happen:
+1) If the input string begins with a double exclamation "!!", the remaining characters are treated as a Directive to the simulator.
+2) If the input string begins with a "#", the remaining characters are treated as a Command to the resident Z80 monitor preloaded in low memory.
+3) Any other characters input following by a Return are simply echoed to the scrolling display.
+
+## Directives (to simulator)
+The following directives are available to the user:
+| ---------------  |  ---------------------------------------- |
+| Directive | Description and Action |
+| !!Reset | Resets simulated CPU registers, memory, and ... |
+| !!Run | Starts Z80 execution at the current Program Counter (PC) |
+| !!Pause | Pauses Z80 execution after the current instruction |
+| !!Step | Causes Z80 to get next instruction and execute it |
+| !!Exit | Halts program and exits the Z80 simulator |
+
+## Commands (to Z80 monitor program)
+The following commands are available to the user to be passed to the Z80 monitor program:
+| ---------------  |  ---------------------------------------- |
+| Command | Command and Action |
+| #d mmmm | (d)ump to the display the 256 bytes beginning at mmmm |
+| #b mmmm | (b)reakpoint at the address mmmm |
+
+
 # Design
 Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address (i.e., bottom of stack) and updates the stack pointer (top of stack). The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Be sure to provide the full path, not a relative path.
 
@@ -49,8 +79,6 @@ Z80 assembly code is cross-compiled using the open source tool [z88dk](https://g
 <img src="images/screen1.png" alt="zen80g Terminal Screen" width="700">
 
 <img src="images/screen2.png" alt="zen80g Terminal Screen" width="700">
-
-<img src="images/screen3.png" alt="zen80g Terminal Screen" width="700">
 
 # Assembling sample programs
 I'm still learning the capabilities of z88dk. The following command tries out a bunch of the output features. Since this simulator is not based on any real model, I use the `-b` option to declare a raw binary with no special header on the file.

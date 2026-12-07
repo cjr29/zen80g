@@ -46,7 +46,12 @@ const (
 	ledBlockOutPort      uint16 = 0x01
 	switchBlockInPort    uint16 = 0x02
 	switchBlockOutPort   uint16 = 0x02
+	statusLEDsPort       uint16 = 0x02
 )
+
+type ledStateReader interface {
+	GetState() (uint8, error)
+}
 
 var (
 	cpu                 *z80.Z80
@@ -75,4 +80,17 @@ func configureCPU() {
 	if ledBlock := devices.GetLEDBlock(); ledBlock != nil {
 		ledBlock.SetInterruptSource(ledSource)
 	}
+	if leds != nil {
+		registerStatusLEDReadHandler(interruptController, leds)
+	}
+}
+
+func registerStatusLEDReadHandler(controller *devices.InterruptController, ledBlock ledStateReader) {
+	controller.RegisterReadHandler(statusLEDsPort, func(uint16) uint8 {
+		state, err := ledBlock.GetState()
+		if err != nil {
+			log.Printf("Failed to read status LEDs from port %#02x: %v", statusLEDsPort, err)
+		}
+		return state
+	})
 }

@@ -12,6 +12,7 @@ IHDLR_TERMINAL_VECTOR:          EQU 0x00
 MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
+TIMER_PORT                      EQU 0x00
 TERMINAL_PORT                   EQU 0x01
 STATUSLEDS_PORT                 EQU 0x02
 SWITCHES_PORT                   EQU 0x03
@@ -65,6 +66,10 @@ WAIT:
         ; notifications to be lost
         NOP
         NOP
+        ; Get the status LED's state
+        IN A,(STATUSLEDS_PORT)
+        ; Print it to the terminal with a NL
+        CALL PRINT_CHAR
         NOP
         NOP
         LD A, (INPUTFLAG)
@@ -209,7 +214,7 @@ PROCESS_LINE_DONE:
 ;***********************************************************
 ;******** Subroutine: PRINT_LINE ***************************
 ;*** IX: Input - points to buffer
-;*** IY: points to outbut buffer
+;*** IY: points to output buffer
 ;*** Processes input string until EOS char
 ;*** Writes to TERMINAL_OUT and ends line with NL char
 ;***********************************************************
@@ -228,6 +233,21 @@ DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
         LD A, NEWLINE
         OUT (TERMINAL_PORT), A
         POP IX
+        POP AF
+        RET
+
+;***********************************************************
+;******** Subroutine: PRINT_CHAR ***************************
+;*** A: Input - character to output
+;*** IY: points to output buffer
+;*** Writes to TERMINAL_OUT and ends line with NL char
+;***********************************************************
+PRINT_CHAR:
+        PUSH AF
+        OUT (TERMINAL_PORT), A
+        ; Finish by writing a NL to terminal
+        LD A, NEWLINE
+        OUT (TERMINAL_PORT), A
         POP AF
         RET
 
