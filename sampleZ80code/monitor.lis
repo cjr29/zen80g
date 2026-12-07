@@ -69,10 +69,10 @@ monitor.asm:
     37                          ; 0x0100 - 0x01ff reserved for interrupt vector table
     38                          ; Interrupt Vector Table
     39                          ; First 2 words - 2 byte address per vector on even boundary
-    40  0100  1e02              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
-    41  0102  2602              DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
-    42  0104  3202              DW IHDLR_STATUSLEDS     ; vector 4 - interrupt when any status LED changes state
-    43  0106  3a02              DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes state
+    40  0100  1c02              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
+    41  0102  2402              DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
+    42  0104  3002              DW IHDLR_STATUSLEDS     ; vector 4 - interrupt when any status LED changes state
+    43  0106  3802              DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes state
     44                          ; Reserve remainder of block for IV table
     45  0108  0000000000000000  DEFS 256-8
               0000000000000000  
@@ -129,87 +129,86 @@ monitor.asm:
     67  0209  00                        NOP
     68  020a  00                        NOP
     69                                  ; Get the status LED's state
-    70  020b  db02                      IN A,(STATUSLEDS_PORT)
-    71                                  ; Print it to the terminal with a NL
-    72  020d  cdf402                    CALL PRINT_CHAR
-    73  0210  00                        NOP
-    74  0211  00                        NOP
-    75  0212  3a0002                    LD A, (INPUTFLAG)
-    76  0215  b7                        OR A                   ; Z=1 if INPUTFLAG is zero
-    77                                  ;CALL NZ, PROCESS_LINE ; TBD - Need input queue before enabling
-    78  0216  3e00                      LD A, 0
-    79  0218  320002                    LD (INPUTFLAG), A       ; Clear terminal data flag
-    80  021b  c30902                    JP WAIT                 ; Keep waiting
-    81                          
-    82                          ;***********************************************************
-    83                          
-    84                          ;***********************************************************
-    85                          ;****** Interrupt Handler **********************************
-    86                          ;*** for TIMER
-    87                          ;***********************************************************
-    88                          ; Start Interrupt handler code
-    89                          IHDLR_TIMER:
-    90  021e  f3                        DI
-    91  021f  f5                        PUSH AF
-    92  0220  00                        NOP                     ; Read the characters from the terminal
-    93  0221  00                        NOP                     ; Echo the line to the terminal
-    94  0222  f1                        POP AF
-    95  0223  fb                        EI
-    96  0224  ed4d                      RETI
-    97                          ;***********************************************************
-    98                          
-    99                          ;***********************************************************
-   100                          ;****** Interrupt Handler **********************************
-   101                          ;*** for TERMINAL_PORT
-   102                          ;***********************************************************
-   103                          ; Start Interrupt handler code
-   104                          IHDLR_TERMINAL:
-   105  0226  f3                        DI
-   106  0227  f5                        PUSH AF
-   107  0228  cd9302                    CALL READ_LINE      ; Read the characters from the terminal
-   108  022b  cdd702                    CALL PRINT_LINE     ; Echo the line to the terminal
-   109  022e  f1                        POP AF
-   110  022f  fb                        EI
-   111  0230  ed4d                      RETI
-   112                          ;***********************************************************
-   113                          
-   114                          ;***********************************************************
-   115                          ;****** Interrupt Handler **********************************
-   116                          ;*** for STATUSLEDS_PORT
-   117                          ;***********************************************************
-   118                          ; Start Interrupt handler code
-   119                          IHDLR_STATUSLEDS:
-   120  0232  f3                        DI
-   121  0233  f5                        PUSH AF
-   122  0234  00                        NOP
-   123  0235  00                        NOP
-   124  0236  f1                        POP AF
-   125  0237  fb                        EI
-   126  0238  ed4d                      RETI
-   127                          ;***********************************************************
-   128                          
-   129                          ;***********************************************************
-   130                          ;****** Interrupt Handler **********************************
-   131                          ;*** for SWITCHES_PORT
-   132                          ;***********************************************************
-   133                          ; Start Interrupt handler code
-   134                          IHDLR_SWITCHES:
-   135  023a  f3                        DI
-   136  023b  f5                        PUSH AF
-   137  023c  00                        NOP                 ; Read the characters from the terminal
-   138  023d  00                        NOP                 ; Echo the line to the terminal
-   139  023e  f1                        POP AF
-   140  023f  fb                        EI
-   141  0240  ed4d                      RETI
-   142                          ;***********************************************************
-   143                          
-   144                          ;***********************************************************
-   145                          ;******** Subroutine: READ_LINE ***************************
-   146                          ;*** Reads chars from terminal buffer into INBUFFER
-   147                          ;*** Terminates string with EOS
-   148                          ;*** Max line size is 80 chars
-   149                          ;***********************************************************
-   150  0242  0000000000000000  INBUFFER: DEFS 81         ; 80 chars plus EOS for terminal input
+    70                                  ; Print it to the terminal with a NL
+    71  020b  cdfc02                    CALL CHK_STATUSLEDS
+    72  020e  00                        NOP
+    73  020f  00                        NOP
+    74  0210  3a0002                    LD A, (INPUTFLAG)
+    75  0213  b7                        OR A                   ; Z=1 if INPUTFLAG is zero
+    76                                  ;CALL NZ, PROCESS_LINE ; TBD - Need input queue before enabling
+    77  0214  3e00                      LD A, 0
+    78  0216  320002                    LD (INPUTFLAG), A       ; Clear terminal data flag
+    79  0219  c30902                    JP WAIT                 ; Keep waiting
+    80                          
+    81                          ;****************** End MAIN loop **************************
+    82                          
+    83                          ;***
+    84                          ;****** Interrupt Handler **********************************
+    85                          ;*** for TIMER
+    86                          ;***********************************************************
+    87                          ; Start Interrupt handler code
+    88                          IHDLR_TIMER:
+    89  021c  f3                        DI
+    90  021d  f5                        PUSH AF
+    91  021e  00                        NOP                     ; Read the characters from the terminal
+    92  021f  00                        NOP                     ; Echo the line to the terminal
+    93  0220  f1                        POP AF
+    94  0221  fb                        EI
+    95  0222  ed4d                      RETI
+    96                          ;***********************************************************
+    97                          
+    98                          ;***
+    99                          ;****** Interrupt Handler **********************************
+   100                          ;*** for TERMINAL_PORT
+   101                          ;***********************************************************
+   102                          ; Start Interrupt handler code
+   103                          IHDLR_TERMINAL:
+   104  0224  f3                        DI
+   105  0225  f5                        PUSH AF
+   106  0226  cd9102                    CALL READ_LINE      ; Read the characters from the terminal
+   107  0229  cdd502                    CALL PRINT_LINE     ; Echo the line to the terminal
+   108  022c  f1                        POP AF
+   109  022d  fb                        EI
+   110  022e  ed4d                      RETI
+   111                          ;***********************************************************
+   112                          
+   113                          ;***
+   114                          ;****** Interrupt Handler **********************************
+   115                          ;*** for STATUSLEDS_PORT
+   116                          ;***********************************************************
+   117                          ; Start Interrupt handler code
+   118                          IHDLR_STATUSLEDS:
+   119  0230  f3                        DI
+   120  0231  f5                        PUSH AF
+   121  0232  00                        NOP
+   122  0233  00                        NOP
+   123  0234  f1                        POP AF
+   124  0235  fb                        EI
+   125  0236  ed4d                      RETI
+   126                          ;***********************************************************
+   127                          
+   128                          ;***
+   129                          ;****** Interrupt Handler **********************************
+   130                          ;*** for SWITCHES_PORT
+   131                          ;***********************************************************
+   132                          ; Start Interrupt handler code
+   133                          IHDLR_SWITCHES:
+   134  0238  f3                        DI
+   135  0239  f5                        PUSH AF
+   136  023a  00                        NOP                 ; Read the characters from the terminal
+   137  023b  00                        NOP                 ; Echo the line to the terminal
+   138  023c  f1                        POP AF
+   139  023d  fb                        EI
+   140  023e  ed4d                      RETI
+   141                          ;***********************************************************
+   142                          
+   143                          ;***
+   144                          ;******** Subroutine: READ_LINE ***************************
+   145                          ;*** Reads chars from terminal buffer into INBUFFER
+   146                          ;*** Terminates string with EOS
+   147                          ;*** Max line size is 80 chars
+   148                          ;***********************************************************
+   149  0240  0000000000000000  INBUFFER: DEFS 81         ; 80 chars plus EOS for terminal input
               0000000000000000  
               0000000000000000  
               0000000000000000  
@@ -220,148 +219,181 @@ monitor.asm:
               0000000000000000  
               0000000000000000  
               00                
-   151                          
-   152                          READ_LINE:
-   153  0293  f5                        PUSH AF
-   154  0294  dde5                      PUSH IX
-   155  0296  c5                        PUSH BC
-   156  0297  dd214202                  LD IX, INBUFFER
-   157  029b  0600                      LD   B,0
-   158                          
-   159                          read_char:
-   160  029d  db00                      IN   A,(TERMINAL_PORT)
-   161  029f  fe0a                      CP   NEWLINE         ; LF?
-   162  02a1  280d                      JR   Z,got_lf        ; Don't store the LF
-   163                          
-   164  02a3  dd7700                    LD   (IX+0),A        ; Store character
-   165  02a6  dd23                      INC  IX              ; Advance write pointer
-   166  02a8  04                        INC  B               ; Increase character count
-   167                          
-   168  02a9  78                        LD   A,B
-   169  02aa  fe50                      CP   INBUFFER_SIZE
-   170  02ac  2808                      JR   Z,buffer_full
-   171  02ae  18ed                      JR   read_char
-   172                          
-   173                          got_lf:
-   174  02b0  dd360000                  LD   (IX+0),EOS     ; Terminate string with EOS
-   175  02b4  1804                      JR   done_read_line
-   176                          
-   177                          buffer_full:
-   178  02b6  dd36ff00                  LD   (IX-1),EOS     ; buffer full, terminate with EOS anyway
-   179                          
-   180                          done_read_line:
-   181  02ba  3e01                      LD A, 0x01
-   182  02bc  320002                    LD (INPUTFLAG), A      ; Set flag we have data
-   183  02bf  c1                        POP BC
-   184  02c0  dde1                      POP IX
-   185  02c2  f1                        POP AF
-   186  02c3  c9                        RET                  ; INBUFFER contains string terminated by EOS
-   187                          
-   188                          ;**********************************************************
-   189                          ;****** Subroutine: PROCESS_LINE **************************
-   190                          ;* Retrieves and tests terminal lines *********************
-   191                          ;* If prefixed by '#', treats as Command
-   192                          ;* Else, just echos the line to the terminal
-   193                          ;**********************************************************
-   194                          PROCESS_LINE:
-   195                                  ; Test for monitor command, if so, call monitor handler
-   196                                  ; otherwise no need to do anything
-   197  02c4  f5                        PUSH AF
-   198  02c5  dde5                      PUSH IX
-   199  02c7  c5                        PUSH BC
-   200  02c8  dd214202                  LD IX, INBUFFER
-   201  02cc  dd7e00                    LD A, (IX+0) ; Get first character from input buffer
-   202                                  ; Check for command (TBD)
-   203                                  ; Consider implementing a jump table with RST p instructions
-   204                                  ; to vector to a Command service routine
-   205                          
-   206                          PROCESS_LINE_DONE:
-   207  02cf  cdd702                    CALL PRINT_LINE
-   208  02d2  c1                        POP BC
-   209  02d3  dde1                      POP IX
-   210  02d5  f1                        POP AF
-   211  02d6  c9                        RET
+   150                          
+   151                          READ_LINE:
+   152  0291  f5                        PUSH AF
+   153  0292  dde5                      PUSH IX
+   154  0294  c5                        PUSH BC
+   155  0295  dd214002                  LD IX, INBUFFER
+   156  0299  0600                      LD   B,0
+   157                          
+   158                          read_char:
+   159  029b  db00                      IN   A,(TERMINAL_PORT)
+   160  029d  fe0a                      CP   NEWLINE         ; LF?
+   161  029f  280d                      JR   Z,got_lf        ; Don't store the LF
+   162                          
+   163  02a1  dd7700                    LD   (IX+0),A        ; Store character
+   164  02a4  dd23                      INC  IX              ; Advance write pointer
+   165  02a6  04                        INC  B               ; Increase character count
+   166                          
+   167  02a7  78                        LD   A,B
+   168  02a8  fe50                      CP   INBUFFER_SIZE
+   169  02aa  2808                      JR   Z,buffer_full
+   170  02ac  18ed                      JR   read_char
+   171                          
+   172                          got_lf:
+   173  02ae  dd360000                  LD   (IX+0),EOS     ; Terminate string with EOS
+   174  02b2  1804                      JR   done_read_line
+   175                          
+   176                          buffer_full:
+   177  02b4  dd36ff00                  LD   (IX-1),EOS     ; buffer full, terminate with EOS anyway
+   178                          
+   179                          done_read_line:
+   180  02b8  3e01                      LD A, 0x01
+   181  02ba  320002                    LD (INPUTFLAG), A      ; Set flag we have data
+   182  02bd  c1                        POP BC
+   183  02be  dde1                      POP IX
+   184  02c0  f1                        POP AF
+   185  02c1  c9                        RET                  ; INBUFFER contains string terminated by EOS
+   186                          
+   187                          ;***
+   188                          ;****** Subroutine: PROCESS_LINE **************************
+   189                          ;* Retrieves and tests terminal lines *********************
+   190                          ;* If prefixed by '#', treats as Command
+   191                          ;* Else, just echos the line to the terminal
+   192                          ;**********************************************************
+   193                          PROCESS_LINE:
+   194                                  ; Test for monitor command, if so, call monitor handler
+   195                                  ; otherwise no need to do anything
+   196  02c2  f5                        PUSH AF
+   197  02c3  dde5                      PUSH IX
+   198  02c5  c5                        PUSH BC
+   199  02c6  dd214002                  LD IX, INBUFFER
+   200  02ca  dd7e00                    LD A, (IX+0) ; Get first character from input buffer
+   201                                  ; Check for command (TBD)
+   202                                  ; Consider implementing a jump table with RST p instructions
+   203                                  ; to vector to a Command service routine
+   204                          
+   205                          PROCESS_LINE_DONE:
+   206  02cd  cdd502                    CALL PRINT_LINE
+   207  02d0  c1                        POP BC
+   208  02d1  dde1                      POP IX
+   209  02d3  f1                        POP AF
+   210  02d4  c9                        RET
+   211                          
    212                          
-   213                          
-   214                          ;***********************************************************
-   215                          ;******** Subroutine: PRINT_LINE ***************************
-   216                          ;*** IX: Input - points to buffer
-   217                          ;*** IY: points to output buffer
-   218                          ;*** Processes input string until EOS char
-   219                          ;*** Writes to TERMINAL_OUT and ends line with NL char
-   220                          ;***********************************************************
-   221                          PRINT_LINE:
-   222  02d7  f5                        PUSH AF
-   223  02d8  dde5                      PUSH IX
-   224  02da  dd214202                  LD IX, INBUFFER
-   225                          L_PRINT_LINE:
-   226  02de  dd7e00                    LD A, (IX+0)
-   227  02e1  fe00                      CP EOS         ; End of string?
-   228  02e3  caec02                    JP Z, DONE_PRINT_LINE
-   229  02e6  d300                      OUT (TERMINAL_PORT), A
-   230  02e8  dd23                      INC IX
-   231  02ea  18f2                      JR L_PRINT_LINE         ; Loop
-   232                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
-   233  02ec  3e0a                      LD A, NEWLINE
-   234  02ee  d300                      OUT (TERMINAL_PORT), A
-   235  02f0  dde1                      POP IX
-   236  02f2  f1                        POP AF
-   237  02f3  c9                        RET
-   238                          
-   239                          ;***********************************************************
-   240                          ;******** Subroutine: PRINT_CHAR ***************************
-   241                          ;*** A: Input - character to output
-   242                          ;*** IY: points to output buffer
-   243                          ;*** Writes to TERMINAL_OUT and ends line with NL char
-   244                          ;***********************************************************
-   245                          PRINT_CHAR:
-   246  02f4  f5                        PUSH AF
-   247  02f5  d300                      OUT (TERMINAL_PORT), A
-   248                                  ; Finish by writing a NL to terminal
-   249  02f7  3e0a                      LD A, NEWLINE
-   250  02f9  d300                      OUT (TERMINAL_PORT), A
-   251  02fb  f1                        POP AF
-   252  02fc  c9                        RET
-   253                          
-   254                          ;***********************************************************
-   255                          ;************* Subroutine: PUSH_INPUT **********************
-   256                          ;*** Pushes address on input queue
-   257                          ;*** IY = Address to be pushed
-   258                          ;***********************************************************
-   259                          
-   260                          
-   261                          ;***********************************************************
-   262                          ;************* Subroutine: POP_INPUT **********************
-   263                          ;*** Pops address off input queue
-   264                          ;*** IY = returned address
-   265                          ;***********************************************************
-   266                          
-   267                          
-   268                          ;***********************************************************
-   269                          ;******** Input Queue ***************************
-   270                          ;*** Contains 2-byte pointers to the line in the Heap
-   271                          ;*** Queue grows low to high
-   272                          ;*** Subroutines manage pushing and popping
-   273                          ;*** addresses from the queue
-   274                          ;*** Limited to 10 lines (2-byte addresses)
-   275                          ;***********************************************************
-   276  02fd  0003              IQPTR:          DW      INPUT_QUEUE     ; Initialized to poiint to input queue
-   277  02ff  00                IQCNT:          DB      0               ; Count of items in queue
-   278  0300  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
+   213                          ;***
+   214                          ;******** Subroutine: PRINT_LINE ***************************
+   215                          ;*** IX: Input - points to buffer
+   216                          ;*** Processes input string until EOS char
+   217                          ;*** Writes to TERMINAL_OUT and ends line with NL char
+   218                          ;***********************************************************
+   219                          PRINT_LINE:
+   220  02d5  f5                        PUSH AF
+   221  02d6  dde5                      PUSH IX
+   222  02d8  dd214002                  LD IX, INBUFFER
+   223                          L_PRINT_LINE:
+   224  02dc  dd7e00                    LD A, (IX+0)
+   225  02df  fe00                      CP EOS         ; End of string?
+   226  02e1  caea02                    JP Z, DONE_PRINT_LINE
+   227  02e4  d300                      OUT (TERMINAL_PORT), A
+   228  02e6  dd23                      INC IX
+   229  02e8  18f2                      JR L_PRINT_LINE         ; Loop
+   230                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
+   231  02ea  3e0a                      LD A, NEWLINE
+   232  02ec  d300                      OUT (TERMINAL_PORT), A
+   233  02ee  dde1                      POP IX
+   234  02f0  f1                        POP AF
+   235  02f1  c9                        RET
+   236                          
+   237                          ;***
+   238                          ;******** Subroutine: PRINT_CHAR ***************************
+   239                          ;*** A: Input - character to output
+   240                          ;*** IY: points to output buffer
+   241                          ;*** Writes to TERMINAL_OUT and ends line with NL char
+   242                          ;***********************************************************
+   243                          PRINT_CHAR:
+   244  02f2  f5                        PUSH AF
+   245  02f3  d300                      OUT (TERMINAL_PORT), A
+   246                                  ; Finish by writing a NL to terminal
+   247  02f5  3e0a                      LD A, NEWLINE
+   248  02f7  d300                      OUT (TERMINAL_PORT), A
+   249  02f9  f1                        POP AF
+   250  02fa  c9                        RET
+   251                          
+   252                          ;***
+   253                          ;******** Subroutine: CHK_STATUSLEDS ***********************
+   254                          ;*** Registers preserved
+   255                          ;*** Checks if ny of the 8 status LEDs changed state.
+   256                          ;*** If so, print change message to terminal
+   257                          ;***********************************************************
+   258  02fb  00                STATUSLEDS:     DB      0x00    ;reserve storage for status
+   259                          CHK_STATUSLEDS:
+   260  02fc  f5                        PUSH AF
+   261  02fd  e5                        PUSH HL
+   262  02fe  dde5                      PUSH IX
+   263  0300  db02                      IN A, (STATUSLEDS_PORT) ; get LED status
+   264  0302  21fb02                    LD HL, STATUSLEDS
+   265  0305  be                        CP (HL)
+   266  0306  2807                      JR Z, DONE_CHK_STATUSLEDS
+   267                                  ; status changed, print msg
+   268  0308  dd211403                  LD IX, LED_STATUS_CHANGED_MSG
+   269  030c  cdd502                    CALL PRINT_LINE
+   270                          DONE_CHK_STATUSLEDS:
+   271  030f  dde1                      POP IX
+   272  0311  e1                        POP HL
+   273  0312  f1                        POP AF
+   274  0313  c9                        RET
+   275                          
+   276                          
+   277                          ;***
+   278                          ;************* Subroutine: PUSH_INPUT **********************
+   279                          ;*** Pushes address on input queue
+   280                          ;*** IY = Address to be pushed
+   281                          ;***********************************************************
+   282                          
+   283                          
+   284                          ;***
+   285                          ;************* Subroutine: POP_INPUT **********************
+   286                          ;*** Pops address off input queue
+   287                          ;*** IY = returned address
+   288                          ;***********************************************************
+   289                          
+   290                          ;***
+   291                          ;*********************** Messages **************************
+   292                          ;*** Each string terminated by NULL ************************
+   293                          ;***********************************************************
+   294  0314  537461747573204c  LED_STATUS_CHANGED_MSG: DB    "Status LEDs have changed.", 0
+              4544732068617665  
+              206368616e676564  
+              2e00              
+   295                          
+   296                          
+   297                          ;***
+   298                          ;******** Input Queue ***************************
+   299                          ;*** Contains 2-byte pointers to the line in the Heap
+   300                          ;*** Queue grows low to high
+   301                          ;*** Subroutines manage pushing and popping
+   302                          ;*** addresses from the queue
+   303                          ;*** Limited to 10 lines (2-byte addresses)
+   304                          ;***********************************************************
+   305  032e  3103              IQPTR:          DW      INPUT_QUEUE     ; Initialized to poiint to input queue
+   306  0330  00                IQCNT:          DB      0               ; Count of items in queue
+   307  0331  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
               0000000000000000  
               00000000          
-   279                          
-   280                          
-   281                          
-   282                          ;***********************************************************
-   283                          ;******** String Heap ***************************
-   284                          ;*** All strings are terminated by EOS
-   285                          ;*** Heap grows continuously
-   286                          ;*** Strings are all 80 chars + EOS
-   287                          ;*** Used for queuing input lines from terminal
-   288                          ;*** The heap is sized to 10 items max
-   289                          ;***********************************************************
-   290  0314  0000000000000000  STRING_HEAP: DEFS (INBUFFER_SIZE + 1) * IQSIZE
+   308                          
+   309                          
+   310                          
+   311                          ;***
+   312                          ;******** String Heap ***************************
+   313                          ;*** All strings are terminated by EOS
+   314                          ;*** Heap grows continuously
+   315                          ;*** Strings are all 80 chars + EOS
+   316                          ;*** Used for queuing input lines from terminal
+   317                          ;*** The heap is sized to 10 items max
+   318                          ;***********************************************************
+   319  0345  0000000000000000  STRING_HEAP: DEFS (INBUFFER_SIZE + 1) * IQSIZE
               0000000000000000  
               0000000000000000  
               0000000000000000  
@@ -463,4 +495,4 @@ monitor.asm:
               0000000000000000  
               0000000000000000  
               0000              
-   291                          
+   320                          
