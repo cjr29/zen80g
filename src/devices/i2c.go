@@ -16,6 +16,22 @@ const (
 	blockSize          = 8
 )
 
+// LED Block manages 8 LED status lights connected to a PCF8574 i2c controller board.
+// Switch Block manages 8 switches connected to a PCF8574 i2c controller board.
+// The LEDBlockDevice struct provides a thread-safe interface to the LED block, 
+// allowing for setting and clearing individual LEDs or all LEDs at once. 
+// It also supports interrupt handling for changes in the LED state.
+// The SwitchBlock struct provides a thread-safe interface to the switch block,
+// allowing for reading the state of individual switches. The switch inputs are active low, 
+// meaning that a switch is considered "on" when the corresponding input is low (0).
+
+type LEDBlockDevice struct {
+	mu           sync.RWMutex
+	state        []byte
+	outputWriter func(uint8)
+	interrupt    *InterruptSource
+}
+
 type LEDBlock struct {
 	device    *i2c.Dev
 	mu        sync.Mutex

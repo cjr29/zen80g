@@ -19,14 +19,14 @@ import (
 	allowing the simulator to handle interrupts from various devices in a prioritized manner.
 	It is passed to the CPU's interrupt controller to enable proper interrupt handling during execution.
 
-	There are four devices that can generate interrupts: the terminal/keyboard (z80 port 0),
-	the timer (z80 port 1), the LEDBlock (z80 port 2), and
+	There are four devices that can generate interrupts: the terminal/keyboard (z80 port 1),
+	the timer (z80 port 0), the LEDBlock (z80 port 2), and
 	the 8-switch panel input (z80 port 3).
 
 	Interrupt priorities are determined by the order in which the devices are registered with the interrupt controller.
 	Interrupt priorities are in this order, with first priority on top:
-	1. Terminal/Keyboard (z80 port 0)
-	2. Timer (z80 port 1)
+	1. Timer (z80 port 0)
+	2. Terminal/Keyboard (z80 port 1)
 	3. LEDBlock (z80 port 2)
 	4. 8-switch panel input (z80 port 3)
 
@@ -36,8 +36,16 @@ import (
 
 const (
 	interruptVectorTable uint16 = 0x0100
-	terminalVector       uint8  = 0x00
-	ledBlockVector       uint8  = 0x02
+	timerVector          uint8  = 0x00
+	terminalVector       uint8  = 0x02
+	ledBlockVector       uint8  = 0x04
+	switchBlockVector    uint8  = 0x06
+	terminalInPort       uint16 = 0x00
+	terminalOutPort      uint16 = 0x00
+	ledBlockInPort       uint16 = 0x01
+	ledBlockOutPort      uint16 = 0x01
+	switchBlockInPort    uint16 = 0x02
+	switchBlockOutPort   uint16 = 0x02
 )
 
 var (
@@ -57,7 +65,7 @@ func configureCPU() {
 	cpu.IM = 2
 	cpu.I = uint8(interruptVectorTable >> 8)
 	// Register devices that can generate Mode 2 interrupts with the interrupt controller.
-	if _, err := interruptController.RegisterDevice("terminal", terminalVector, 0x00, 0x00, terminalDevice); err != nil {
+	if _, err := interruptController.RegisterDevice("terminal", terminalVector, terminalInPort, terminalOutPort, terminalDevice); err != nil {
 		log.Fatal(err)
 	}
 	ledSource, err := interruptController.RegisterInterruptSource("led-block", ledBlockVector)

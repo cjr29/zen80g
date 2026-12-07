@@ -12,9 +12,9 @@ IHDLR_TERMINAL_VECTOR:          EQU 0x00
 MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
-TERMINAL_PORT                   EQU 0x00
-STATUSLEDS_PORT                 EQU 0x01
-IHDLR_SWITCHES                  EQU 0x02
+TERMINAL_PORT                   EQU 0x01
+STATUSLEDS_PORT                 EQU 0x02
+SWITCHES_PORT                   EQU 0x03
 NULL:                           EQU 0x00
 EOS:                            EQU 0x00
 HASH:                           EQU '#'
@@ -36,11 +36,12 @@ DEFS 256-3
 ; 0x0100 - 0x01ff reserved for interrupt vector table
 ; Interrupt Vector Table
 ; First 2 words - 2 byte address per vector on even boundary
-DW IHDLR_TERMINAL       ; vector 0 - interrupt on keyboard Enter pressed
-DW IHDLR_STATUSLEDS     ; vector 2
-DW IHDLR_SWITCHES       ; vector 4
+DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
+DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
+DW IHDLR_STATUSLEDS     ; vector 4 - interrupt when any status LED changes state
+DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes state
 ; Reserve remainder of block for IV table
-DEFS 256-6
+DEFS 256-8
 
 ;****************************************************
 ;*************** SYSTEM MONITOR *********************
@@ -74,6 +75,23 @@ WAIT:
         JP WAIT                 ; Keep waiting
 
 ;***********************************************************
+
+;***********************************************************
+;****** Interrupt Handler **********************************
+;*** for TIMER
+;***********************************************************
+; Start Interrupt handler code
+IHDLR_TIMER:
+        DI
+        PUSH AF
+        NOP                     ; Read the characters from the terminal
+        NOP                     ; Echo the line to the terminal
+        POP AF
+        EI
+        RETI
+;***********************************************************
+
+;***********************************************************
 ;****** Interrupt Handler **********************************
 ;*** for TERMINAL_PORT
 ;***********************************************************
@@ -86,6 +104,7 @@ IHDLR_TERMINAL:
         POP AF
         EI
         RETI
+;***********************************************************
 
 ;***********************************************************
 ;****** Interrupt Handler **********************************
@@ -100,6 +119,22 @@ IHDLR_STATUSLEDS:
         POP AF
         EI
         RETI
+;***********************************************************
+
+;***********************************************************
+;****** Interrupt Handler **********************************
+;*** for SWITCHES_PORT
+;***********************************************************
+; Start Interrupt handler code
+IHDLR_SWITCHES:
+        DI
+        PUSH AF
+        NOP                 ; Read the characters from the terminal
+        NOP                 ; Echo the line to the terminal
+        POP AF
+        EI
+        RETI
+;***********************************************************
 
 ;***********************************************************
 ;******** Subroutine: READ_LINE ***************************
