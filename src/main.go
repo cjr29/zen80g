@@ -215,6 +215,22 @@ func main() {
 					break
 				}
 				uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: 0x%02X", state))
+				for ledNumber := 0; ledNumber < 8; ledNumber++ {
+					ledOn := state&(1<<ledNumber) == 0
+					if ledOn {
+						err = leds.On(ledNumber)
+					} else {
+						err = leds.Off(ledNumber)
+					}
+					if err != nil {
+						uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED %d from switch state: %v", ledNumber, err))
+						break
+					}
+					if err := statusLights.SetStatusLED(ledNumber, ledOn); err != nil {
+						uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+						break
+					}
+				}
 			default:
 				terminalDevice.QueueLine(inputLine)
 			}
