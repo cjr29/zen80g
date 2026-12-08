@@ -12,7 +12,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -48,19 +47,9 @@ func main() {
 		logger.Info("Starting z80g")
 	}
 
-	var initialLEDState uint8
-	if runtime.GOOS != "darwin" {
-		// Configure the I2C bus and devices.
-		if err := devices.ConfigureI2C(); err != nil {
-			log.Fatalf("Failed to initialize I2C devices: %v", err)
-		}
-		leds = devices.GetLEDBlock()
-		switches = devices.GetSwitchBlock()
-		var err error
-		initialLEDState, err = leds.GetState()
-		if err != nil {
-			log.Fatalf("Failed to read LED state: %v", err)
-		}
+	initialLEDState, err := configureDevices()
+	if err != nil {
+		log.Fatalf("Failed to initialize devices: %v", err)
 	}
 
 	/****************************************************************/

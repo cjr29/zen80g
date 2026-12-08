@@ -37,10 +37,13 @@ type LEDBlock struct {
 	mu        sync.Mutex
 	state     byte
 	interrupt *InterruptSource
+	simulated bool
 }
 
 type SwitchBlock struct {
-	device *i2c.Dev
+	device    *i2c.Dev
+	state     byte
+	simulated bool
 }
 
 var (
@@ -89,6 +92,12 @@ func GetSwitchBlock() *SwitchBlock {
 	return switches
 }
 
+// NewVirtualDevices creates in-memory LED and switch blocks for non-hardware builds.
+func NewVirtualDevices() (*LEDBlock, *SwitchBlock) {
+	return &LEDBlock{state: 0xff, simulated: true},
+		&SwitchBlock{state: 0xff, simulated: true}
+}
+
 func (l *LEDBlock) SetInterruptSource(source *InterruptSource) {
 	l.mu.Lock()
 	l.interrupt = source
@@ -126,6 +135,10 @@ func (l *LEDBlock) GetState() (uint8, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if l.simulated {
+		return ^l.state, nil
+	}
+
 	var rawState [1]byte
 	if err := l.device.Tx(nil, rawState[:]); err != nil {
 		return 0, fmt.Errorf("read LED state: %w", err)
@@ -141,8 +154,10 @@ func (l *LEDBlock) WriteState(state byte) error {
 }
 
 func (l *LEDBlock) writeStateLocked(state byte) error {
-	if err := l.device.Tx([]byte{state}, nil); err != nil {
-		return fmt.Errorf("write LED state: %w", err)
+	if !l.simulated {
+		if err := l.device.Tx([]byte{state}, nil); err != nil {
+			return fmt.Errorf("write LED state: %w", err)
+		}
 	}
 	l.state = state
 	return nil
@@ -151,6 +166,9 @@ func (l *LEDBlock) writeStateLocked(state byte) error {
 func (s *SwitchBlock) getState(switchNumber int) (bool, error) {
 	if err := validateBlockNumber(switchNumber); err != nil {
 		return false, fmt.Errorf("switch: %w", err)
+	}
+	if s.simulated {
+		return s.state&(1<<switchNumber) == 0, nil
 	}
 	var state [1]byte
 	if err := s.device.Tx(nil, state[:]); err != nil {
@@ -161,6 +179,9 @@ func (s *SwitchBlock) getState(switchNumber int) (bool, error) {
 
 // Read returns the switch bitmap with 1 bits for switches that are on.
 func (s *SwitchBlock) Read() (uint8, error) {
+	if s.simulated {
+		return ^s.state, nil
+	}
 	var state [1]byte
 	if err := s.device.Tx(nil, state[:]); err != nil {
 		return 0, fmt.Errorf("read switch state: %w", err)

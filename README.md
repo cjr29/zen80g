@@ -3,9 +3,11 @@ zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor si
 
 This is a fictional computer built around a Z80 processor with 64K bytes of memory. The I/O map reserves port 0 for a timer, uses port 1 for the terminal/keyboard, port 2 for the 8-LED status display, and port 3 for the 8-switch input array. Timer interrupt generation is not currently implemented.
 
-The simulator control program, zen80g, checks if it is running on a Mac. If so, it doesn't try to activate the i2c interface and hardware devices. Otherwise, it is assumed that the user has loaded the program on a Raspberry Pi and connected an i2c controller board with arrays of LED lights and SPST switches.
+The Raspberry Pi build tasks compile with the `raspberrypi` build tag and use the physical I2C LED and switch blocks. All other builds use in-memory virtual devices and do not access I2C, including macOS and Linux builds. Build for physical hardware only on a Raspberry Pi with the I2C controller board connected.
 
 # Release Notes
+v2.3.0 - Supports Mac via virtual devices rather than physical I2C hardware. Current build supports I2C devices on Raspberry Pi arm and arm64 only. All other builds use virtual devices.
+
 v2.0.0 - Simulated I/O devices use port 0 for the timer, port 1 for the terminal/keyboard, port 2 for the 8-LED controller, and port 3 for the 8-switch input.
 
 v1.0.0 - The main branch is a stable release of the GUI front-end to zen80 simulator. The dev branch is being used to work on new features, including simulators for I/O devices like mass storage, LEDs, and switches. I am also working on implementing a full multi-tasking custom OS on top of the simulator. The monitor.asm is the first step, serving as a "boot-loader" and simulated ROM-based monitor. That is still under development.
