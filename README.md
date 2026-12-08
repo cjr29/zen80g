@@ -8,6 +8,8 @@ The Raspberry Pi build tasks compile with the `raspberrypi` build tag and use th
 For switch-block interrupts, connect its interrupt output to BCM GPIO12. The Raspberry Pi build configures GPIO12 as a pulled-up input and watches for a falling edge. Each edge updates the physical and on-screen LEDs from the switch state and requests Z80 interrupt vector `0x06`; the Z80 handler should read switch port `0x03` to acknowledge the request.
 
 # Release Notes
+v2.4.0 - Activated the switch block service. 8 switches connected to a PCF8574 controller will generate an interrupt to Raspberry Pi port GPIO12. The zen80g software will latch that interrupt until it is handled by the program or cleared by the program. Switch states are reflected in the status lights on the virtual panel in the UI.
+
 v2.3.0 - Supports Mac via virtual devices rather than physical I2C hardware. Current build supports I2C devices on Raspberry Pi arm and arm64 only. All other builds use virtual devices.
 
 v2.0.0 - Simulated I/O devices use port 0 for the timer, port 1 for the terminal/keyboard, port 2 for the 8-LED controller, and port 3 for the 8-switch input.
@@ -51,8 +53,12 @@ The following directives are available to the user:
 | !!Pause | Pauses Z80 execution after the current instruction |
 | !!Step | Causes Z80 to get next instruction and execute it |
 | !!Exit | Halts program and exits the Z80 simulator |
+| !!ledon3 | Turns on (Green) status light 3 |
+| !!ledoff3 | Turns off (Red) status light 3 |
+| !!switches | Returns a byte from the switch controller, 0-Off 1-On |
 
 ## Commands (to Z80 monitor program)
+[NOT YET IMPLEMENTED]
 The following commands are available to the user to be passed to the Z80 monitor program:
 | Command | Command and Action |
 | ---------------  |  ---------------------------------------- |
@@ -305,4 +311,4 @@ The registration and per-source vector APIs are in interruptcontroller.go; the U
 
 **Each device must still request and clear its own interrupt; the controller doesn’t infer interrupts from port reads.**
 
-The physical I2C LEDBlock status is readable from port `0x02`, but LED state changes do not request interrupts.
+The physical I2C LEDBlock status is readable from port `0x02`, LED state changes request interrupts to vector 0x06.
