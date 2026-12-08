@@ -211,8 +211,10 @@ func main() {
 			case strings.HasPrefix(command, "!!switches"):
 				state, err := switches.Read()
 				if err != nil {
-					uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: %d", state))
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to read switches: %v", err))
+					break
 				}
+				uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: 0x%02X", state))
 			default:
 				terminalDevice.QueueLine(inputLine)
 			}
