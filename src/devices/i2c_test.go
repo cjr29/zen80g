@@ -154,3 +154,35 @@ func TestSwitchBlockGetStateUsesActiveLowInputs(t *testing.T) {
 		t.Fatalf("getState(0) = %t, %v; want false, nil", active, err)
 	}
 }
+
+func TestSwitchBlockReadReturnsActiveLowBitmap(t *testing.T) {
+	bus := &fakeI2CBus{readByte: 0b11110110}
+	block := &SwitchBlock{device: &i2c.Dev{Addr: SwitchBlockAddress, Bus: bus}}
+
+	got, err := block.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := uint8(0b00001001); got != want {
+		t.Fatalf("Read() = %#02x, want %#02x", got, want)
+	}
+}
+
+func TestVirtualDevicesKeepStateInMemory(t *testing.T) {
+	leds, switches := NewVirtualDevices()
+	if got, err := leds.GetState(); err != nil || got != 0 {
+		t.Fatalf("initial LED state = %#02x, %v; want 0, nil", got, err)
+	}
+	if err := leds.On(2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := leds.GetState(); err != nil || got != 1<<2 {
+		t.Fatalf("LED state after On(2) = %#02x, %v; want %#02x, nil", got, err, 1<<2)
+	}
+	if err := leds.Off(2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := switches.Read(); err != nil || got != 0 {
+		t.Fatalf("initial switch state = %#02x, %v; want 0, nil", got, err)
+	}
+}

@@ -14,14 +14,69 @@ import (
 )
 
 type testLEDStateReader struct {
-	state uint8
-	err   error
-	calls int
+	state  uint8
+	err    error
+	calls  int
+	writes []byte
 }
 
 func (r *testLEDStateReader) GetState() (uint8, error) {
 	r.calls++
 	return r.state, r.err
+}
+
+func (r *testLEDStateReader) WriteState(state byte) error {
+	r.writes = append(r.writes, state)
+	return r.err
+}
+
+type testSwitchStateReader struct {
+	state uint8
+	err   error
+}
+
+func (r *testSwitchStateReader) Read() (uint8, error) {
+	return r.state, r.err
+}
+
+func TestIOPortAssignments(t *testing.T) {
+	if timerPort != 0 || terminalInPort != 1 || terminalOutPort != 1 ||
+		ledBlockInPort != 2 || ledBlockOutPort != 2 || switchBlockInPort != 3 {
+		t.Fatalf("I/O ports = timer:%d terminal:%d/%d LED:%d/%d switches:%d; want 0, 1/1, 2/2, 3",
+			timerPort, terminalInPort, terminalOutPort, ledBlockInPort, ledBlockOutPort, switchBlockInPort)
+	}
+}
+
+func TestConfigureCPURegistersTerminalOnPortOne(t *testing.T) {
+	configureCPU()
+	terminalDevice.QueueLine("T")
+
+	if got := interruptController.In(terminalInPort); got != 'T' {
+		t.Fatalf("terminal input on port %d = %q, want T", terminalInPort, got)
+	}
+	if got := interruptController.In(timerPort); got != 0xFF {
+		t.Fatalf("unmapped timer port read = %#02x, want %#02x", got, 0xFF)
+	}
+}
+
+func TestPeripheralIOHandlersUseConfiguredPorts(t *testing.T) {
+	controller := devices.NewInterruptController()
+	ledBlock := &testLEDStateReader{state: 0xA5}
+	switchBlock := &testSwitchStateReader{state: 0x09}
+
+	registerLEDBlockIO(controller, ledBlock)
+	registerSwitchBlockIO(controller, switchBlock)
+
+	if got := controller.In(ledBlockInPort); got != ledBlock.state {
+		t.Fatalf("LED read = %#02x, want %#02x", got, ledBlock.state)
+	}
+	controller.Out(ledBlockOutPort, 0xFE)
+	if len(ledBlock.writes) != 1 || ledBlock.writes[0] != 0xFE {
+		t.Fatalf("LED writes = %v, want [254]", ledBlock.writes)
+	}
+	if got := controller.In(switchBlockInPort); got != switchBlock.state {
+		t.Fatalf("switch read = %#02x, want %#02x", got, switchBlock.state)
+	}
 }
 
 func TestINFromStatusLEDPortLoadsStateIntoA(t *testing.T) {

@@ -12,7 +12,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -48,18 +47,9 @@ func main() {
 		logger.Info("Starting z80g")
 	}
 
-	var initialLEDState uint8
-	if runtime.GOOS != "darwin" {
-		// Configure the I2C bus and devices.
-		if err := devices.ConfigureI2C(); err != nil {
-			log.Fatalf("Failed to initialize I2C devices: %v", err)
-		}
-		leds = devices.GetLEDBlock()
-		var err error
-		initialLEDState, err = leds.GetState()
-		if err != nil {
-			log.Fatalf("Failed to read LED state: %v", err)
-		}
+	initialLEDState, err := configureDevices()
+	if err != nil {
+		log.Fatalf("Failed to initialize devices: %v", err)
 	}
 
 	/****************************************************************/
@@ -502,20 +492,19 @@ func main() {
 	buttons = tview.NewForm().
 		SetHorizontal(true).
 		SetButtonsAlign(tview.AlignLeft).
-		SetButtonBackgroundColor(tcell.ColorGray).
 		SetFieldBackgroundColor(tcell.ColorWhite).
 		SetFieldTextColor(tcell.ColorBlack).
 		AddFormItem(addressInput).
 		AddFormItem(displayAddressInput).
 		AddFormItem(stackAddressInput).
 		AddFormItem(pcAddressInput).
-		AddButton("[white]Step", func() {
+		AddButton("Step", func() {
 			if running.Load() {
 				return
 			}
 			uifunctions.StepCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
-		AddButton("[green]Run", func() {
+		AddButton("Run", func() {
 			if !running.CompareAndSwap(false, true) {
 				return
 			}
@@ -524,30 +513,40 @@ func main() {
 			app.SetFocus(buttons.GetButton(pauseButtonIndex))
 			go uifunctions.RunCPU(cpu, interruptController, terminalOutput, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, buttons, &running, pcAddressInput)
 		}).
-		AddButton("[yellow]Pause", func() {
+		AddButton("Pause", func() {
 			if !running.CompareAndSwap(true, false) {
 				return
 			}
 		}).
-		AddButton("[yellow]Reset", func() {
+		AddButton("Reset", func() {
 			if running.Load() {
 				return
 			}
 			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
-		AddButton("[red]Exit", func() {
+		AddButton("Exit", func() {
 			running.Store(false)
 			app.Stop()
 		}).
-		AddButton("[white]Load Program", func() {
+		AddButton("Load Program", func() {
 			programPathInput.SetText("")
 			loadProgramForm.SetFocus(0)
 			pages.SwitchToPage("loadProgram")
 			app.SetFocus(loadProgramForm)
 		}).
-		SetButtonActivatedStyle(
+		SetButtonStyle(
 			tcell.StyleDefault.
 				Foreground(tcell.ColorWhite).
+				Background(tcell.ColorBlack),
+		).
+		SetButtonActivatedStyle(
+			tcell.StyleDefault.
+				Foreground(tcell.ColorBlack).
+				Background(tcell.ColorYellow),
+		).
+		SetButtonDisabledStyle(
+			tcell.StyleDefault.
+				Foreground(tcell.ColorGray).
 				Background(tcell.ColorBlack),
 		)
 	buttons.SetFocus(0)

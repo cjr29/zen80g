@@ -13,7 +13,7 @@ MONITOR_ROM:                    EQU 0x0000
 INTERRUPT_VECTOR_TABLE:         EQU 0X0100
 INTERRUPT_VECTOR_TABLE_MSB:     EQU 0x01
 TIMER_PORT                      EQU 0x00
-TERMINAL_PORT                   EQU 0x00
+TERMINAL_PORT                   EQU 0x01
 STATUSLEDS_PORT                 EQU 0x02
 SWITCHES_PORT                   EQU 0x03
 NULL:                           EQU 0x00
@@ -103,8 +103,11 @@ IHDLR_TIMER:
 IHDLR_TERMINAL:
         DI
         PUSH AF
+        PUSH IX
         CALL READ_LINE      ; Read the characters from the terminal
+        LD IX, INBUFFER
         CALL PRINT_LINE     ; Echo the line to the terminal
+        POP IX
         POP AF
         EI
         RETI
@@ -152,7 +155,7 @@ READ_LINE:
         PUSH AF
         PUSH IX
         PUSH BC
-        LD IX, INBUFFER
+        LD   IX, INBUFFER
         LD   B,0
 
 read_char:
@@ -223,6 +226,8 @@ L_PRINT_LINE:
         LD A, (IX+0)
         CP EOS         ; End of string?
         JP Z, DONE_PRINT_LINE
+        CP NEWLINE
+        JP Z, DONE_PRINT_LINE
         OUT (TERMINAL_PORT), A
         INC IX
         JR L_PRINT_LINE         ; Loop
@@ -236,7 +241,6 @@ DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
 ;***
 ;******** Subroutine: PRINT_CHAR ***************************
 ;*** A: Input - character to output
-;*** IY: points to output buffer
 ;*** Writes to TERMINAL_OUT and ends line with NL char
 ;***********************************************************
 PRINT_CHAR:
