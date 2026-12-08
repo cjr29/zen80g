@@ -42,6 +42,7 @@ type LEDBlock struct {
 
 type SwitchBlock struct {
 	device    *i2c.Dev
+	mu        sync.Mutex
 	state     byte
 	simulated bool
 }
@@ -167,6 +168,8 @@ func (s *SwitchBlock) getState(switchNumber int) (bool, error) {
 	if err := validateBlockNumber(switchNumber); err != nil {
 		return false, fmt.Errorf("switch: %w", err)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.simulated {
 		return s.state&(1<<switchNumber) == 0, nil
 	}
@@ -179,6 +182,8 @@ func (s *SwitchBlock) getState(switchNumber int) (bool, error) {
 
 // Read returns the switch bitmap with 1 bits for switches that are on.
 func (s *SwitchBlock) Read() (uint8, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.simulated {
 		return ^s.state, nil
 	}

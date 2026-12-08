@@ -5,6 +5,8 @@ This is a fictional computer built around a Z80 processor with 64K bytes of memo
 
 The Raspberry Pi build tasks compile with the `raspberrypi` build tag and use the physical I2C LED and switch blocks. All other builds use in-memory virtual devices and do not access I2C, including macOS and Linux builds. Build for physical hardware only on a Raspberry Pi with the I2C controller board connected.
 
+For switch-block interrupts, connect its interrupt output to BCM GPIO12. The Raspberry Pi build configures GPIO12 as a pulled-up input and watches for a falling edge. Each edge updates the physical and on-screen LEDs from the switch state and requests Z80 interrupt vector `0x06`; the Z80 handler should read switch port `0x03` to acknowledge the request.
+
 # Release Notes
 v2.3.0 - Supports Mac via virtual devices rather than physical I2C hardware. Current build supports I2C devices on Raspberry Pi arm and arm64 only. All other builds use virtual devices.
 

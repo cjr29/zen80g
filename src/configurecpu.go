@@ -64,10 +64,11 @@ type switchStateReader interface {
 }
 
 var (
-	cpu                 *z80.Z80
-	mem                 *memory.RAM
-	interruptController *devices.InterruptController
-	terminalDevice      *devices.TerminalDevice
+	cpu                   *z80.Z80
+	mem                   *memory.RAM
+	interruptController   *devices.InterruptController
+	terminalDevice        *devices.TerminalDevice
+	switchInterruptSource *devices.InterruptSource
 )
 
 func configureCPU() {
@@ -75,6 +76,7 @@ func configureCPU() {
 	mem = memory.NewRAM()
 	interruptController = devices.NewInterruptController()
 	terminalDevice = devices.NewTerminalDevice()
+	switchInterruptSource = nil
 	cpu = z80.New(mem, interruptController)
 	// Mode 2 uses I as the high byte of the vector-table address.
 	cpu.IM = 2
@@ -94,7 +96,11 @@ func configureCPU() {
 		registerLEDBlockIO(interruptController, leds)
 	}
 	if switches != nil {
-		registerSwitchBlockIO(interruptController, switches)
+		switchInterruptSource, err = interruptController.RegisterInterruptSource("switch-block", switchBlockVector)
+		if err != nil {
+			log.Fatal(err)
+		}
+		registerSwitchBlockIO(interruptController, switches, switchInterruptSource)
 	}
 }
 
@@ -117,11 +123,13 @@ func registerStatusLEDReadHandler(controller *devices.InterruptController, ledBl
 	})
 }
 
-func registerSwitchBlockIO(controller *devices.InterruptController, switchBlock switchStateReader) {
+func registerSwitchBlockIO(controller *devices.InterruptController, switchBlock switchStateReader, source *devices.InterruptSource) {
 	controller.RegisterReadHandler(switchBlockInPort, func(uint16) uint8 {
 		state, err := switchBlock.Read()
 		if err != nil {
 			log.Printf("Failed to read switches from port %#02x: %v", switchBlockInPort, err)
+		} else if source != nil {
+			source.Clear()
 		}
 		return state
 	})
