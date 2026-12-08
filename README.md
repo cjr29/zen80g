@@ -39,8 +39,9 @@ The terminal input line at the bottom of the window has a ">" to indicate where 
 
 ## Directives (to simulator)
 The following directives are available to the user:
-| ---------------  |  ---------------------------------------- |
+
 | Directive | Description and Action |
+| ---------------  |  ---------------------------------------- |
 | !!Reset | Resets simulated CPU registers, memory, and ... |
 | !!Run | Starts Z80 execution at the current Program Counter (PC) |
 | !!Pause | Pauses Z80 execution after the current instruction |
@@ -49,8 +50,8 @@ The following directives are available to the user:
 
 ## Commands (to Z80 monitor program)
 The following commands are available to the user to be passed to the Z80 monitor program:
-| ---------------  |  ---------------------------------------- |
 | Command | Command and Action |
+| ---------------  |  ---------------------------------------- |
 | #d mmmm | (d)ump to the display the 256 bytes beginning at mmmm |
 | #b mmmm | (b)reakpoint at the address mmmm |
 
