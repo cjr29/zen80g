@@ -12,7 +12,7 @@ import (
 const (
 	I2cDriver          = "/dev/i2c-1" // location of i2c driver in linux kernel
 	LEDBlockAddress    = 0x0020       // LED outputs are active low
-	SwitchBlockAddress = 0x0021       // switch inputs use internal pullups and are active low
+	SwitchBlockAddress = 0x0024       // switch inputs use internal pullups and are active low
 	blockSize          = 8
 )
 

@@ -208,6 +208,11 @@ func main() {
 					break
 				}
 				uifunctions.AppendStatus(status, fmt.Sprintf("LED %d turned off.", ledNumber))
+			case strings.HasPrefix(command, "!!switches"):
+				state, err := switches.Read()
+				if err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: %d", state))
+				}
 			default:
 				terminalDevice.QueueLine(inputLine)
 			}

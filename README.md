@@ -20,8 +20,6 @@ This is, after all, a hobby project!
 
 **Z80 Assembler and Tools [z88dk](https://github.com/z88dk/z88dk)
 
-<img src="images/blockdiagram.png" alt="zen80g System Diagram" width="700">
-
 # Project Summary
 zen80g is a front-end to a Z80 8-bit mircorprocessor simulator. I'm using an excellent z80 simulator called zen80 written by [ha1tch](https://github.com/ha1tch/zen80.git), [website](https://ha1tch.github.io/zsp/projects/zen80/index.html).
 
@@ -30,6 +28,8 @@ Using a Z80 simulator is a nostalgic move by myself as I started my career in 19
 You may notice I'm using **Simulator** instead of **Emulator**. I'm old-school, and back in the day when we were building and testing electronic systems, companies like Texas Instruments and Hewlett Packard sold expensive systems that could be used as pin-for-pin electrical signal compatible replacements for the actual microprocessor chips. These systems were what we knew as **emulators**. There were available software tools written in FORTRAN, Algol, Lisp. etc. that could provide reasonable simulation of assembled and linked object code in a hosted environment to assist in debugging and testing before burning up a real microprocessor. These were called **Simulators**. The difference is ingrained in me, and I'm maintaining the distinction in my project.
 
 I'm doing this for fun and to contribute to the retro computing community. Feel free to borrow and change as you wish. Comments and suggestions are always welcome. Submit an Issue in GitHub. I'm always open to collaboration with others who enjoy retro microprocessors.
+
+<img src="images/blockdiagram.png" alt="zen80g System Diagram" width="700">
 
 # Operation
 zen80g represents an imaginary Z80-based computer with a keyboard, display, eight input switches, and eight status lights. It has 64k bytes of memory.
