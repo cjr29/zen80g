@@ -5,7 +5,11 @@ This is a fictional computer built around a Z80 processor with 64K bytes of memo
 
 The Raspberry Pi build tasks compile with the `raspberrypi` build tag and use the physical I2C LED and switch blocks. All other builds use in-memory virtual devices and do not access I2C, including macOS and Linux builds. Build for physical hardware only on a Raspberry Pi with the I2C controller board connected.
 
+For switch-block interrupts, connect its interrupt output to BCM GPIO12. The Raspberry Pi build configures GPIO12 as a pulled-up input and watches for a falling edge. Each edge updates the physical and on-screen LEDs from the switch state and requests Z80 interrupt vector `0x06`; the Z80 handler should read switch port `0x03` to acknowledge the request.
+
 # Release Notes
+v2.4.0 - Activated the switch block service. 8 switches connected to a PCF8574 controller will generate an interrupt to Raspberry Pi port GPIO12. The zen80g software will latch that interrupt until it is handled by the program or cleared by the program. Switch states are reflected in the status lights on the virtual panel in the UI.
+
 v2.3.0 - Supports Mac via virtual devices rather than physical I2C hardware. Current build supports I2C devices on Raspberry Pi arm and arm64 only. All other builds use virtual devices.
 
 v2.0.0 - Simulated I/O devices use port 0 for the timer, port 1 for the terminal/keyboard, port 2 for the 8-LED controller, and port 3 for the 8-switch input.
@@ -20,8 +24,6 @@ This is, after all, a hobby project!
 
 **Z80 Assembler and Tools [z88dk](https://github.com/z88dk/z88dk)
 
-<img src="images/blockdiagram.png" alt="zen80g System Diagram" width="700">
-
 # Project Summary
 zen80g is a front-end to a Z80 8-bit mircorprocessor simulator. I'm using an excellent z80 simulator called zen80 written by [ha1tch](https://github.com/ha1tch/zen80.git), [website](https://ha1tch.github.io/zsp/projects/zen80/index.html).
 
@@ -30,6 +32,8 @@ Using a Z80 simulator is a nostalgic move by myself as I started my career in 19
 You may notice I'm using **Simulator** instead of **Emulator**. I'm old-school, and back in the day when we were building and testing electronic systems, companies like Texas Instruments and Hewlett Packard sold expensive systems that could be used as pin-for-pin electrical signal compatible replacements for the actual microprocessor chips. These systems were what we knew as **emulators**. There were available software tools written in FORTRAN, Algol, Lisp. etc. that could provide reasonable simulation of assembled and linked object code in a hosted environment to assist in debugging and testing before burning up a real microprocessor. These were called **Simulators**. The difference is ingrained in me, and I'm maintaining the distinction in my project.
 
 I'm doing this for fun and to contribute to the retro computing community. Feel free to borrow and change as you wish. Comments and suggestions are always welcome. Submit an Issue in GitHub. I'm always open to collaboration with others who enjoy retro microprocessors.
+
+<img src="images/blockdiagram.png" alt="zen80g System Diagram" width="700">
 
 # Operation
 zen80g represents an imaginary Z80-based computer with a keyboard, display, eight input switches, and eight status lights. It has 64k bytes of memory.
@@ -49,8 +53,12 @@ The following directives are available to the user:
 | !!Pause | Pauses Z80 execution after the current instruction |
 | !!Step | Causes Z80 to get next instruction and execute it |
 | !!Exit | Halts program and exits the Z80 simulator |
+| !!ledon3 | Turns on (Green) status light 3 |
+| !!ledoff3 | Turns off (Red) status light 3 |
+| !!switches | Returns a byte from the switch controller, 0-Off 1-On |
 
 ## Commands (to Z80 monitor program)
+[NOT YET IMPLEMENTED]
 The following commands are available to the user to be passed to the Z80 monitor program:
 | Command | Command and Action |
 | ---------------  |  ---------------------------------------- |
@@ -303,4 +311,4 @@ The registration and per-source vector APIs are in interruptcontroller.go; the U
 
 **Each device must still request and clear its own interrupt; the controller doesn’t infer interrupts from port reads.**
 
-The physical I2C LEDBlock status is readable from port `0x02`, but LED state changes do not request interrupts.
+The physical I2C LEDBlock status is readable from port `0x02`, LED state changes request interrupts to vector 0x06.

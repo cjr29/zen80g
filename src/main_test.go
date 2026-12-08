@@ -63,9 +63,13 @@ func TestPeripheralIOHandlersUseConfiguredPorts(t *testing.T) {
 	controller := devices.NewInterruptController()
 	ledBlock := &testLEDStateReader{state: 0xA5}
 	switchBlock := &testSwitchStateReader{state: 0x09}
+	switchSource, err := controller.RegisterInterruptSource("switch-block", switchBlockVector)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	registerLEDBlockIO(controller, ledBlock)
-	registerSwitchBlockIO(controller, switchBlock)
+	registerSwitchBlockIO(controller, switchBlock, switchSource)
 
 	if got := controller.In(ledBlockInPort); got != ledBlock.state {
 		t.Fatalf("LED read = %#02x, want %#02x", got, ledBlock.state)
@@ -74,8 +78,31 @@ func TestPeripheralIOHandlersUseConfiguredPorts(t *testing.T) {
 	if len(ledBlock.writes) != 1 || ledBlock.writes[0] != 0xFE {
 		t.Fatalf("LED writes = %v, want [254]", ledBlock.writes)
 	}
+	switchSource.Request()
+	if got := controller.GetInterruptVector(); got != switchBlockVector {
+		t.Fatalf("switch interrupt vector = %#02x, want %#02x", got, switchBlockVector)
+	}
 	if got := controller.In(switchBlockInPort); got != switchBlock.state {
 		t.Fatalf("switch read = %#02x, want %#02x", got, switchBlock.state)
+	}
+	if switchSource.IsPending() {
+		t.Fatal("reading the switch port should clear the interrupt request")
+	}
+}
+
+func TestSwitchPortReadErrorKeepsInterruptPending(t *testing.T) {
+	controller := devices.NewInterruptController()
+	switchBlock := &testSwitchStateReader{err: errors.New("I2C unavailable")}
+	switchSource, err := controller.RegisterInterruptSource("switch-block", switchBlockVector)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerSwitchBlockIO(controller, switchBlock, switchSource)
+	switchSource.Request()
+
+	controller.In(switchBlockInPort)
+	if !switchSource.IsPending() {
+		t.Fatal("failed switch read should leave the interrupt pending")
 	}
 }
 

@@ -208,6 +208,29 @@ func main() {
 					break
 				}
 				uifunctions.AppendStatus(status, fmt.Sprintf("LED %d turned off.", ledNumber))
+			case strings.HasPrefix(command, "!!switches"):
+				state, err := switches.Read()
+				if err != nil {
+					uifunctions.AppendStatus(status, fmt.Sprintf("Failed to read switches: %v", err))
+					break
+				}
+				uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: 0x%02X", state))
+				for ledNumber := 0; ledNumber < 8; ledNumber++ {
+					ledOn := state&(1<<ledNumber) != 0
+					if ledOn {
+						err = leds.On(ledNumber)
+					} else {
+						err = leds.Off(ledNumber)
+					}
+					if err != nil {
+						uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED %d from switch state: %v", ledNumber, err))
+						break
+					}
+					if err := statusLights.SetStatusLED(ledNumber, ledOn); err != nil {
+						uifunctions.AppendStatus(status, fmt.Sprintf("Failed to update LED status: %v", err))
+						break
+					}
+				}
 			default:
 				terminalDevice.QueueLine(inputLine)
 			}
@@ -555,6 +578,34 @@ func main() {
 	statusLights = uifunctions.NewLEDStatusLights()
 	statusLights.SetStatusState(initialLEDState)
 	statusLights.SetBackgroundColor(gray)
+
+	stopSwitchInterruptWatcher, err := startSwitchInterruptWatcher(func() {
+		state, err := switches.Read()
+		if err != nil {
+			message := fmt.Sprintf("Failed to read switches after interrupt: %v", err)
+			log.Print(message)
+			app.QueueUpdateDraw(func() {
+				uifunctions.AppendStatus(status, message)
+			})
+			return
+		}
+		if err := leds.WriteState(^state); err != nil {
+			message := fmt.Sprintf("Failed to update LEDs from switch state: %v", err)
+			log.Print(message)
+			app.QueueUpdateDraw(func() {
+				uifunctions.AppendStatus(status, message)
+			})
+			return
+		}
+		app.QueueUpdateDraw(func() {
+			statusLights.SetStatusState(state)
+			uifunctions.AppendStatus(status, fmt.Sprintf("Switches changed: 0x%02X", state))
+		})
+	})
+	if err != nil {
+		log.Fatalf("Failed to configure switch interrupt GPIO: %v", err)
+	}
+	defer stopSwitchInterruptWatcher()
 
 	// Create tview grid layout for the main page. The grid has 4 rows and 3 columns.
 	// The first row is for the buttons form, the second row is for the LED status lights,
