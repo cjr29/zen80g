@@ -216,7 +216,7 @@ func main() {
 				}
 				uifunctions.AppendStatus(status, fmt.Sprintf("Switches state: 0x%02X", state))
 				for ledNumber := 0; ledNumber < 8; ledNumber++ {
-					ledOn := state&(1<<ledNumber) == 0
+					ledOn := state&(1<<ledNumber) != 0
 					if ledOn {
 						err = leds.On(ledNumber)
 					} else {
