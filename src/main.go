@@ -59,6 +59,7 @@ func main() {
 	flag.Parse()
 
 	configureCPU()
+	defer timerServiceInstance.Stop()
 
 	// Load a default program for demo purposes. This program adds 5 and 3 and halts.
 	program := []uint8{

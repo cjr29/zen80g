@@ -1,7 +1,7 @@
 # zen80g
 zen80g is a terminal-based GUI implementation of the zen80 Z80 microprocessor simulator. 
 
-This is a fictional computer built around a Z80 processor with 64K bytes of memory. The I/O map reserves port 0 for a timer, uses port 1 for the terminal/keyboard, port 2 for the 8-LED status display, and port 3 for the 8-switch input array. Timer interrupt generation is not currently implemented.
+This is a fictional computer built around a Z80 processor with 64K bytes of memory. The I/O map uses port 0 for a timer, port 1 for the terminal/keyboard, port 2 for the 8-LED status display, and port 3 for the 8-switch input array. The timer requests interrupt vector `0x00` at a default interval of 500 ms. Reading port 0 returns the interval in 10 ms units and acknowledges the interrupt; writing a byte sets the interval in those units. Writing zero disables periodic timer interrupts.
 
 The Raspberry Pi build tasks compile with the `raspberrypi` build tag and use the physical I2C LED and switch blocks. All other builds use in-memory virtual devices and do not access I2C, including macOS and Linux builds. Build for physical hardware only on a Raspberry Pi with the I2C controller board connected.
 
@@ -69,7 +69,7 @@ The following commands are available to the user to be passed to the Z80 monitor
 # Design
 Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address (i.e., bottom of stack) and updates the stack pointer (top of stack). The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Be sure to provide the full path, not a relative path.
 
-### Terminal Pane and Z80 Programs
+## Terminal Pane and Z80 Programs
 
 The **Terminal** pane combines Z80 output and the input line in one scrolling transcript. Press Enter to submit and echo the complete line, raise the terminal input interrupt, and return to a blank prompt at the bottom.
 
@@ -80,6 +80,11 @@ Enter ordinary text in the **Terminal Input** field and press Enter to submit th
 Since this is a GUI-based project, the main() function will be the user presentation with a grid-style layout on the terminal so it can be run without having a desktop environment. Button widgets on the GUI will support Single-Step, Run, and other zen80 functions. A section of the grid display will provide hex and ASCII inspection of the Z80 memory. Z80 register content will be updated in real-time. Memory, Register, and Stack panes are updated every 100 milliseconds. I'm adding the ability to load assembled object code from a file directly into the Z80 memory at a specified address. I will attempt to keep this project linked to the z80 project to take advantage of any updates it provides.
 
 Builds are included for MacOS and 32-bit and 64-bit Raspberry Pi processors.
+
+## Interrupt Timer
+Implemented the timer service in configurecpu.go. It starts automatically at 500 ms, requests Z80 interrupt vector 0x00 each tick, and uses port 0 to read or set the interval in 10 ms units (5 = 50 ms). Writing 0 disables future ticks; reading port 0 acknowledges a pending timer interrupt.
+
+The service is stopped when the simulator exits. Added timer tests and updated README.md. Standard, Raspberry Pi-tagged, and race-detector test suites all pass.
 
 # Development Environment
 Development is in Visual Studio Code on a MacBook Air M4 running macOS Golden Gate 27.x using go 1.27.x.

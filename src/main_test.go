@@ -6,6 +6,7 @@ import (
 	"log"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
@@ -49,13 +50,51 @@ func TestIOPortAssignments(t *testing.T) {
 
 func TestConfigureCPURegistersTerminalOnPortOne(t *testing.T) {
 	configureCPU()
+	t.Cleanup(timerServiceInstance.Stop)
 	terminalDevice.QueueLine("T")
 
 	if got := interruptController.In(terminalInPort); got != 'T' {
 		t.Fatalf("terminal input on port %d = %q, want T", terminalInPort, got)
 	}
-	if got := interruptController.In(timerPort); got != 0xFF {
-		t.Fatalf("unmapped timer port read = %#02x, want %#02x", got, 0xFF)
+	if got := interruptController.In(timerPort); got != defaultTimerInterval {
+		t.Fatalf("initial timer interval = %d, want %d", got, defaultTimerInterval)
+	}
+}
+
+func TestTimerPortConfiguresIntervalAndAcknowledgesInterrupt(t *testing.T) {
+	controller := devices.NewInterruptController()
+	source, err := controller.RegisterInterruptSource("timer", timerVector)
+	if err != nil {
+		t.Fatal(err)
+	}
+	timer := newTimerService(source, defaultTimerInterval)
+	t.Cleanup(timer.Stop)
+	registerTimerIO(controller, timer, source)
+
+	controller.Out(timerPort, 1)
+	if got := controller.In(timerPort); got != 1 {
+		t.Fatalf("configured timer interval = %d, want 1", got)
+	}
+
+	deadline := time.Now().Add(time.Second)
+	for !source.IsPending() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !source.IsPending() {
+		t.Fatal("timer did not request an interrupt")
+	}
+	if got := controller.GetInterruptVector(); got != timerVector {
+		t.Fatalf("timer interrupt vector = %#02x, want %#02x", got, timerVector)
+	}
+	controller.In(timerPort)
+	if source.IsPending() {
+		t.Fatal("reading timer port should acknowledge the timer interrupt")
+	}
+
+	controller.Out(timerPort, 0)
+	time.Sleep(20 * time.Millisecond)
+	if source.IsPending() {
+		t.Fatal("zero timer interval should disable timer interrupts")
 	}
 }
 
