@@ -2,6 +2,8 @@ package main
 
 import (
 	"log"
+	"sync"
+	"time"
 
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
@@ -38,10 +40,11 @@ import (
 const (
 	interruptVectorTable uint16 = 0x0100
 	timerVector          uint8  = 0x00
+	defaultTimerInterval uint8  = 50
 	terminalVector       uint8  = 0x02
 	ledBlockVector       uint8  = 0x04
 	switchBlockVector    uint8  = 0x06
-	timerPort            uint16 = 0x00 // Reserved; timer I/O and interrupt generation are not implemented.
+	timerPort            uint16 = 0x00
 	terminalInPort       uint16 = 0x01
 	terminalOutPort      uint16 = 0x01
 	ledBlockInPort       uint16 = 0x02
@@ -63,15 +66,109 @@ type switchStateReader interface {
 	Read() (uint8, error)
 }
 
+type timerService struct {
+	mu       sync.RWMutex
+	interval uint8
+	updates  chan uint8
+	stop     chan struct{}
+	done     chan struct{}
+	stopOnce sync.Once
+	source   *devices.InterruptSource
+}
+
+func newTimerService(source *devices.InterruptSource, interval uint8) *timerService {
+	timer := &timerService{
+		interval: interval,
+		updates:  make(chan uint8, 1),
+		stop:     make(chan struct{}),
+		done:     make(chan struct{}),
+		source:   source,
+	}
+	go timer.run()
+	return timer
+}
+
+func (t *timerService) Interval() uint8 {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.interval
+}
+
+func (t *timerService) SetInterval(interval uint8) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.interval = interval
+	select {
+	case t.updates <- interval:
+	default:
+		select {
+		case <-t.updates:
+		default:
+		}
+		t.updates <- interval
+	}
+}
+
+func (t *timerService) Stop() {
+	t.stopOnce.Do(func() {
+		close(t.stop)
+		<-t.done
+	})
+}
+
+func (t *timerService) run() {
+	defer close(t.done)
+	timer := time.NewTimer(timerDuration(t.Interval()))
+	defer timer.Stop()
+	timerC := timer.C
+
+	for {
+		select {
+		case <-timerC:
+			t.source.Request()
+			interval := t.Interval()
+			if interval == 0 {
+				timerC = nil
+			} else {
+				timer.Reset(timerDuration(interval))
+			}
+		case interval := <-t.updates:
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			if interval == 0 {
+				timerC = nil
+			} else {
+				timer.Reset(timerDuration(interval))
+				timerC = timer.C
+			}
+		case <-t.stop:
+			return
+		}
+	}
+}
+
+func timerDuration(interval uint8) time.Duration {
+	return time.Duration(interval) * 10 * time.Millisecond
+}
+
 var (
 	cpu                   *z80.Z80
 	mem                   *memory.RAM
 	interruptController   *devices.InterruptController
 	terminalDevice        *devices.TerminalDevice
 	switchInterruptSource *devices.InterruptSource
+	timerServiceInstance  *timerService
 )
 
 func configureCPU() {
+	if timerServiceInstance != nil {
+		timerServiceInstance.Stop()
+	}
+
 	// Create memory and I/O
 	mem = memory.NewRAM()
 	interruptController = devices.NewInterruptController()
@@ -82,6 +179,12 @@ func configureCPU() {
 	cpu.IM = 2
 	cpu.I = uint8(interruptVectorTable >> 8)
 	// Register devices that can generate Mode 2 interrupts with the interrupt controller.
+	timerSource, err := interruptController.RegisterInterruptSource("timer", timerVector)
+	if err != nil {
+		log.Fatal(err)
+	}
+	timerServiceInstance = newTimerService(timerSource, defaultTimerInterval)
+	registerTimerIO(interruptController, timerServiceInstance, timerSource)
 	if _, err := interruptController.RegisterDevice("terminal", terminalVector, terminalInPort, terminalOutPort, terminalDevice); err != nil {
 		log.Fatal(err)
 	}
@@ -102,6 +205,16 @@ func configureCPU() {
 		}
 		registerSwitchBlockIO(interruptController, switches, switchInterruptSource)
 	}
+}
+
+func registerTimerIO(controller *devices.InterruptController, timer *timerService, source *devices.InterruptSource) {
+	controller.RegisterReadHandler(timerPort, func(uint16) uint8 {
+		source.Clear()
+		return timer.Interval()
+	})
+	controller.RegisterWriteHandler(timerPort, func(_ uint16, value uint8) {
+		timer.SetInterval(value)
+	})
 }
 
 func registerLEDBlockIO(controller *devices.InterruptController, ledBlock ledBlockIO) {
